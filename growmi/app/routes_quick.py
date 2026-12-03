@@ -57,10 +57,10 @@ def quick_water(request: Request, plant_id: int, liters: str = Form(""), rezept:
 
 
 @router.get("/qr")
-def qr_sheet(request: Request):
+def qr_sheet(request: Request, druck: bool = False):
     urls = qr.slot_urls(request.app.state.options, request.app.state.ha, request.app.state.public_secret)
     labels = [{"slot": s, "pos": config.slots()[s], "url": urls[s], "svg": qr.qr_svg(urls[s])} for s in sorted(urls)]
-    return render(request, "qr.html", labels=labels)
+    return render(request, "qr_print.html" if druck else "qr.html", labels=labels)
 
 
 @router.get("/p/{plant_id}")

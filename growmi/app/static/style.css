@@ -322,6 +322,13 @@ table + form, table + details, table + .actions { margin-top: 1rem; }
   .jar-sheet { margin: 0; gap: 0; }
   .jar-label { box-shadow: none; border-radius: 0; outline: .1mm dashed #bbb; }
   .jar-rolle .jar-label { outline: none; break-after: page; }
+.qr-print { padding: 0; background: white; color: black; }
+.qr-print .qr-sheet { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+.qr-print .qr-label { padding: .5rem; border-color: currentColor; background: white; }
+.qr-print .qr-label small { color: inherit; }
+.qr-print .qr-code svg { width: min(36mm, 31vw); height: auto; }
+@media print {
+  .qr-print main { padding: 0; max-width: none; }
 }
 .kiosk main { max-width: none; padding: 1rem 1.2rem; }
 .kiosk-head { display: flex; justify-content: space-between; align-items: baseline; }

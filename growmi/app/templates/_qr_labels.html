@@ -1,0 +1,8 @@
+<div class="qr-sheet">
+  {% for l in labels %}
+  <figure class="qr-label">
+    <div class="qr-code" role="img" aria-label="QR-Code für Platz {{ l.slot }}">{{ l.svg|safe }}</div>
+    <figcaption><b>{{ slot_label(l.slot) }}</b><br><small>{{ l.url }}</small></figcaption>
+  </figure>
+  {% endfor %}
+</div>

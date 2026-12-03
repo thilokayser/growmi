@@ -153,6 +153,23 @@ def test_profile_page_shows_the_harvest(web):
     assert web.client.get("/p/99").status_code == 404
 
 
+def test_qr_print_opens_standalone_sheet_with_ingress_prefix(web):
+    root = "/api/hassio_ingress/abc"
+    headers = {"X-Ingress-Path": root}
+    overview = web.client.get("/qr", headers=headers).text
+    assert f'href="{root}/qr?druck=1" target="_blank" rel="noopener"' in overview
+    assert "window.print()" not in overview
+
+    response = web.client.get("/qr?druck=1", headers=headers)
+    assert response.status_code == 200
+    sheet = response.text
+    assert 'class="qr-print"' in sheet and "<nav" not in sheet
+    assert f'href="{root}/static/style.css?v=' in sheet
+    assert sheet.count('class="qr-label"') == sheet.count("<svg") == 4
+    assert "Platz 3 · hinten links" in sheet and "/platz/4" in sheet
+    assert 'addEventListener("load"' in sheet and 'onclick="window.print()"' in sheet
+
+
 def test_kiosk_page_is_nav_free_and_refreshes(web):
     web.ha.states.update({"sensor.growbox_temperatur": "22.8", "sensor.growbox_vpd": "0.94",
                           "input_select.grow_phase": "Wachstum"})

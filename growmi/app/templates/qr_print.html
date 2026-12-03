@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="{{ lang() }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>QR-Etiketten · Growmi</title>
+  <link rel="stylesheet" href="{{ root }}/static/style.css?v={{ css_v }}">
+</head>
+<body class="qr-print">
+  <main>
+    <div class="actions"><button type="button" class="btn" onclick="window.print()">Drucken</button></div>
+    {% include "_qr_labels.html" %}
+  </main>
+  <script>
+    window.addEventListener("load", function () { window.print(); }, { once: true });
+  </script>
+</body>
+</html>

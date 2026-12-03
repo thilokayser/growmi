@@ -342,6 +342,7 @@ EN: dict[str, str] = {
     "Produkt": "Product",
     "QR-Code für Platz {0}": "QR code for spot {0}",
     "QR-Etiketten": "QR labels",
+    "QR-Etiketten · Growmi": "QR labels · Growmi",
     "QR-Etiketten drucken": "Print QR labels",
     "Rangliste der Sorten": "Strain ranking",
     "Rest ca. {0} ml": "About {0} ml left",

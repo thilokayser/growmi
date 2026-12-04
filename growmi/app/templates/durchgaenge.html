@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Grow-Durchgänge{% endblock %}
+{% block content %}
+<h1>Grow-Durchgänge</h1>
+<p class="muted"><a href="{{ root }}/auswertung">Auswertung</a> · Pflanzen, die gleichzeitig im Zelt standen, bilden einen Durchgang.</p>
+{% if not runs %}<p>Noch keine Durchgänge.</p>{% endif %}
+{% for r in runs %}
+<section class="sorte-group">
+  <h2>Durchgang {{ r.start[:10]|dt }} – {{ r.end[:10]|dt if r.end else tr('läuft') }}</h2>
+  <p>{% for p in r.plants %}<a href="{{ root }}/pflanze/{{ p.id }}">{{ nick(p) }}</a>{{ ', ' if not loop.last }}{% endfor %}</p>
+  <table>
+    <tbody>
+    <tr><th scope="row">Dauer</th><td class="num">{{ r.days }} Tage</td></tr>
+    <tr><th scope="row">Ertrag trocken</th><td class="num">{% if r.yield_g %}{{ '%g g' % (r.yield_g|round(1)) }} ({{ r.yield_n }} von {{ r.plants|length }} Pflanzen){% else %}–{% endif %}</td></tr>
+    <tr><th scope="row">Strom</th><td class="num">{{ '%.1f kWh' % r.kwh }}{% if price > 0 %} · {{ '%.2f €' % r.strom_eur }}{% endif %}</td></tr>
+    <tr><th scope="row">Dünger</th><td class="num">{{ '%.2f €' % r.fert_eur }}</td></tr>
+    <tr><th scope="row">Wasser</th><td class="num">{{ '%g L' % (r.water_l|round(1)) }}</td></tr>
+    <tr><th scope="row">Kosten gesamt</th><td class="num">{{ '%.2f €' % r.cost_eur }}</td></tr>
+    <tr><th scope="row">€ pro g</th><td class="num">{{ ('%.2f €/g' % r.eur_per_g) if r.eur_per_g else '–' }}</td></tr>
+    <tr><th scope="row">Ø Temperatur</th><td class="num">{{ ('%.1f °C' % r.t_avg) if r.t_avg is not none else '–' }}</td></tr>
+    <tr><th scope="row">Ø Luftfeuchte</th><td class="num">{{ ('%.0f %%' % r.rh_avg) if r.rh_avg is not none else '–' }}</td></tr>
+    <tr><th scope="row">VPD im Ziel</th><td class="num">{{ ('%.0f %%' % r.vpd_ok_pct) if r.vpd_ok_pct is not none else '–' }}</td></tr>
+    <tr><th scope="row">Ø Luftfeuchte nachts</th><td class="num">{{ ('%.0f %%' % r.night_rh) if r.night_rh is not none else '–' }}</td></tr>
+    </tbody>
+  </table>
+</section>
+{% endfor %}
+{% endblock %}

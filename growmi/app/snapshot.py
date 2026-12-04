@@ -39,6 +39,17 @@ def _copy_missing(src: str, dst: str) -> int:
     return n
 
 
+def prune_by_day(folder: str, days: int) -> None:
+    """Keeps the newest copy of each of the last `days` days, so several copies on one day push out no older day."""
+    newest: dict[str, str] = {}
+    for name in sorted(f for f in os.listdir(folder) if f.endswith(".db") and re.match(r"\d{8}-", f)):
+        newest[name[:8]] = name  # sorted, so the last one of a day wins
+    keep = {newest[d] for d in sorted(newest)[-days:]}
+    for name in os.listdir(folder):
+        if name.endswith(".db") and re.match(r"\d{8}-", name) and name not in keep:
+            os.remove(os.path.join(folder, name))
+
+
 def snapshot(db_path: str, reason: str, keep: int = 50, folder: str | None = None) -> str:
     """Consistent copy of the database into <data>/snapshots before anything gets deleted or overwritten."""
     folder = folder or os.path.join(os.path.dirname(db_path), "snapshots")

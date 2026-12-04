@@ -113,3 +113,13 @@ def test_public_tab_bar_marks_the_current_slot(pub):
     assert "Platz 2" in current
     free = pub.client.get(P + "/platz/4").text
     assert "Platz 4" in re.search(r'aria-current="page">(.*?)</a>', free, re.S).group(1)
+
+
+def test_home_screen_manifest_on_both_ports(web, pub):
+    m = web.client.get("/manifest.webmanifest").json()
+    assert m["start_url"] == "/" and m["display"] == "standalone" and any(i.get("purpose") == "maskable" for i in m["icons"])
+    assert web.client.get(m["icons"][1]["src"]).status_code == 200
+    t = web.client.get("/").text
+    assert 'rel="manifest" href="/manifest.webmanifest"' in t and 'rel="apple-touch-icon"' in t
+    p = pub.client.get("/s/secret123/manifest.webmanifest").json()
+    assert p["start_url"] == "/s/secret123/platz/1" and p["icons"][0]["src"].startswith("/s/secret123/static/")

@@ -130,7 +130,8 @@ def set_phase(conn, plant_id: int, phase: str, ab: str) -> None:
 
 
 def current_phase(conn, plant_id: int) -> str:
-    row = conn.execute("SELECT phase FROM plant_phase WHERE plant_id=? ORDER BY ab DESC, id DESC LIMIT 1",
+    # harvested is final, also when the harvest was entered with a date before the last phase change
+    row = conn.execute("SELECT phase FROM plant_phase WHERE plant_id=? ORDER BY phase='Geerntet' DESC, ab DESC, id DESC LIMIT 1",
                        (plant_id,)).fetchone()
     return row["phase"]
 

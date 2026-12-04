@@ -1,9 +1,9 @@
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 
-from . import cockpit, config, entries, jobs, plants, qr, tasks, watering
+from . import cockpit, config, entries, i18n, jobs, plants, qr, tasks, watering
 from .routes_home import live_values
 from .routes_plants import _plant_or_404
 from .web import get_conn, redirect, render
@@ -61,6 +61,19 @@ def qr_sheet(request: Request, druck: bool = False):
     urls = qr.slot_urls(request.app.state.options, request.app.state.ha, request.app.state.public_secret)
     labels = [{"slot": s, "pos": config.slots()[s], "url": urls[s], "svg": qr.qr_svg(urls[s])} for s in sorted(urls)]
     return render(request, "qr_print.html" if druck else "qr.html", labels=labels)
+
+
+@router.get("/manifest.webmanifest")
+def manifest(request: Request):
+    """Lets a phone put Growmi on its home screen; on the LAN port it starts on the quick page of spot 1."""
+    root = request.scope.get("root_path", "")
+    public = getattr(request.app.state, "public", False)
+    icons = [{"src": f"{root}/static/{name}", "sizes": size, "type": "image/png", **({"purpose": "maskable"} if "maskable" in name else {})}
+             for name, size in (("icon-192.png", "192x192"), ("icon-512.png", "512x512"), ("icon-maskable-512.png", "512x512"))]
+    return JSONResponse({"name": "Growmi", "short_name": "Growmi", "lang": i18n.lang, "display": "standalone",
+                         "start_url": f"{root}/platz/1" if public else f"{root}/", "scope": f"{root}/",
+                         "background_color": "#1b2433", "theme_color": "#1b2433", "icons": icons},
+                        media_type="application/manifest+json")
 
 
 @router.get("/p/{plant_id}")

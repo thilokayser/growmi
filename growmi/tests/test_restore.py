@@ -89,6 +89,29 @@ def test_nightly_mirrors_photos(tmp_path):
     assert (share / "photos" / "p.jpg").exists() and (share / "growmi-latest.json").exists()
 
 
+def test_nightly_once_per_day_even_after_a_restart(tmp_path):
+    from datetime import datetime
+    path = str(tmp_path / "x.db")
+    fill(path).close()
+    (tmp_path / "share").mkdir()
+    share = tmp_path / "share" / "growmi"
+    opts = {"backup_dir": str(share)}
+    jobs.run_once(path, FakeHA(), datetime(2026, 10, 22, 4, 0), {}, opts)
+    jobs.run_once(path, FakeHA(), datetime(2026, 10, 22, 9, 0), {}, opts)  # fresh state = add-on restarted
+    assert len([f for f in os.listdir(share) if f.endswith(".db")]) == 1
+
+
+def test_prune_keeps_the_newest_copy_of_each_of_the_last_days(tmp_path):
+    for day in range(1, 21):
+        for t in ("030000", "210000"):
+            (tmp_path / f"202611{day:02d}-{t}-000000-nightly.db").write_bytes(b"x")
+    (tmp_path / "growmi-latest.json").write_text("{}")
+    snapshot.prune_by_day(str(tmp_path), 14)
+    left = sorted(f for f in os.listdir(tmp_path) if f.endswith(".db"))
+    assert len(left) == 14 and left[0].startswith("20261107-210000") and left[-1].startswith("20261120-210000")
+    assert (tmp_path / "growmi-latest.json").exists()
+
+
 UPLOAD = lambda text: {"datei": ("sicherung.json", io.BytesIO(text.encode()), "application/json")}
 
 

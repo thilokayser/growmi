@@ -105,6 +105,17 @@ def fert_delete(request: Request, fertilizer_id: int, conn=Depends(get_conn)):
     return redirect(request, "/stammdaten")
 
 
+@router.post("/stammdaten/duenger/{fertilizer_id}/bestand")
+def fert_stock(request: Request, fertilizer_id: int, ml: str = Form(""), conn=Depends(get_conn)):
+    """Stock count straight from the list, for fertilizer that has none yet: from then on it is counted down."""
+    _fert_or_404(conn, fertilizer_id)
+    try:
+        stock.set_stock(conn, fertilizer_id, plants.parse_decimal(ml, allow_zero=True))
+    except ValueError as e:
+        return _stammdaten(request, conn, 400, str(e))
+    return redirect(request, "/stammdaten")
+
+
 @router.post("/stammdaten/rezept/{phase}")
 async def recipe_save(request: Request, phase: str, conn=Depends(get_conn)):
     form = await request.form()

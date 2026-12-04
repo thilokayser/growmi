@@ -3,6 +3,8 @@ from datetime import datetime, timedelta
 from .plants import now_ts
 from .i18n import tr
 
+LOW_DAYS = 7
+
 
 def set_stock(conn, fertilizer_id: int, ml: float, ts: str | None = None) -> None:
     conn.execute("UPDATE fertilizer SET bestand_ml=?, bestand_ab=? WHERE id=?", (ml, ts or now_ts(), fertilizer_id))
@@ -34,7 +36,8 @@ def status(conn, fertilizer_id: int) -> dict | None:
     gaenge = rest / (sum(recent) / len(recent)) if recent and sum(recent) > 0 else None
     return {"id": f["id"], "produkt": f["produkt"], "hersteller": f["hersteller"], "rest_ml": rest, "gaenge": gaenge,
             "per_week": per_day * 7 if per_day else None, "tage": tage,
-            "low": rest <= 0 or (gaenge is not None and gaenge < 2), "preis": f["preis_eur"], "flasche_ml": f["flasche_ml"]}
+            # a week ahead, so a bottle ordered online still arrives in time
+            "low": rest <= 0 or (gaenge is not None and gaenge < 2) or (tage is not None and tage < LOW_DAYS), "preis": f["preis_eur"], "flasche_ml": f["flasche_ml"]}
 
 
 def add_bottle(conn, fertilizer_id: int, ts: str | None = None) -> None:

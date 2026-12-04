@@ -20,13 +20,20 @@ def test_slot_taken_raises(conn):
 
 
 def test_slot_free_after_finish_and_history_kept(conn):
-    a = mk(conn, slot=1)
+    a = mk(conn, slot=1, eingesetzt_am="2026-10-01T08:00")  # fixed dates: the test must not depend on today
     plants.finish_plant(conn, a, "2026-12-01T10:00", trocken_g=30.0)
     assert plants.slot_occupant(conn, 1) is None
     b = mk(conn, slot=1, sorte="Neue")
     assert plants.slot_occupant(conn, 1) == b
     assert plants.current_phase(conn, a) == "Geerntet"
     assert conn.execute("SELECT trocken_g FROM plant WHERE id=?", (a,)).fetchone()[0] == 30.0
+
+
+def test_backdated_harvest_stays_harvested(conn):
+    a = mk(conn, slot=1, eingesetzt_am="2026-10-01T08:00")
+    plants.set_phase(conn, a, "Blüte", "2026-11-20T08:00")
+    plants.finish_plant(conn, a, "2026-11-15T10:00")  # entered later with an earlier date
+    assert plants.current_phase(conn, a) == "Geerntet"
 
 
 def test_phase_history_orders_by_ab(conn):

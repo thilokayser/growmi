@@ -84,6 +84,7 @@ def status(ha, conn, now: datetime, reminder_days: int) -> dict:
     if maintenance:
         alerts.append(tr("Wartungsmodus aktiv: Abluft, Ventilator und Alarme pausieren"))
     alerts += jobs.water_reminders(conn, now, reminder_days)
+    alerts += jobs.stock_reminders(conn)
     night = last_night(conn, now)
     if not maintenance:
         alerts += night_alerts(night)

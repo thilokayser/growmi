@@ -231,8 +231,14 @@ def wear_reminders(conn, today: date) -> list[str]:
 
 
 def stock_reminders(conn) -> list[str]:
-    return [tr("{produkt}: Vorrat reicht noch ca. {n:.1f} Gießgänge (Rest {rest:.0f} ml)", produkt=s["produkt"], n=s["gaenge"], rest=s["rest_ml"])
-            if s["gaenge"] is not None else tr("{produkt}: Vorrat leer", produkt=s["produkt"]) for s in stock.low_items(conn)]
+    def text(s):
+        if s["rest_ml"] <= 0 or s["gaenge"] is None:
+            return tr("{produkt}: Vorrat leer", produkt=s["produkt"])
+        if s["tage"] is not None and s["tage"] < stock.LOW_DAYS:
+            return tr("{produkt}: Vorrat reicht noch ca. {tage:.0f} Tage (Rest {rest:.0f} ml), jetzt nachbestellen",
+                      produkt=s["produkt"], tage=s["tage"], rest=s["rest_ml"])
+        return tr("{produkt}: Vorrat reicht noch ca. {n:.1f} Gießgänge (Rest {rest:.0f} ml)", produkt=s["produkt"], n=s["gaenge"], rest=s["rest_ml"])
+    return [text(s) for s in stock.low_items(conn)]
 
 
 def weather_hint(ha, options: dict, today: date) -> str | None:
@@ -361,9 +367,13 @@ def run_once(db_path: str, ha, now: datetime, state: dict, options: dict | None 
 
 def nightly(conn, db_path: str, options: dict, state: dict, now: datetime) -> None:
     folder = options.get("backup_dir") or snapshot.DEFAULT_DIR
-    if now.hour >= 3 and state.get("backup") != now.date() and os.path.isdir(os.path.dirname(folder.rstrip("/"))):
-        state["backup"] = now.date()
-        snapshot.snapshot(db_path, "nightly", keep=14, folder=folder)
+    # the day of the last copy lives in the database: a restart of the add-on must not make another one
+    if now.hour >= 3 and events.kv_get(conn, "backup.day") != now.date().isoformat() \
+            and os.path.isdir(os.path.dirname(folder.rstrip("/"))):
+        events.kv_set(conn, "backup.day", now.date().isoformat())
+        conn.commit()
+        snapshot.snapshot(db_path, "nightly", keep=10**6, folder=folder)
+        snapshot.prune_by_day(folder, 14)
         with open(os.path.join(folder, snapshot.LATEST), "w", encoding="utf-8") as f:
             f.write(snapshot.dump_json(conn))
         snapshot.mirror_photos(os.path.dirname(db_path), folder)

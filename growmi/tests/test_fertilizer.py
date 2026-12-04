@@ -153,3 +153,38 @@ def test_delete_fertilizer_removes_image_files(web):
 def test_unknown_fertilizer_404(web):
     assert web.client.get("/stammdaten/duenger/99").status_code == 404
     assert web.client.post("/stammdaten/duenger/99/bearbeiten", data={"produkt": "x"}).status_code == 404
+
+
+def test_unknown_stock_can_be_entered_from_the_list(web):
+    from app import watering
+    c = web.conn()
+    fid = watering.add_fertilizer(c, "Phase 2 Blüte", "Compo", flasche_ml=1000.0)
+    c.close()
+    t = web.client.get("/stammdaten").text
+    assert f'action="/stammdaten/duenger/{fid}/bestand"' in t and 'placeholder="1000"' in t
+    assert web.client.post(f"/stammdaten/duenger/{fid}/bestand", data={"ml": "800"}).status_code == 303
+    t = web.client.get("/stammdaten").text
+    assert "Rest ca. 800 ml" in t and f"/duenger/{fid}/bestand" not in t
+    assert web.client.post(f"/stammdaten/duenger/{fid}/bestand", data={"ml": "abc"}).status_code == 400
+
+
+def test_stock_warns_a_week_ahead_and_shows_in_the_cockpit(web):
+    from datetime import datetime, timedelta
+    from app import jobs, stock, watering
+    from tests.test_routes_home import seed_plant
+    pid = seed_plant(web, 1)
+    c = web.conn()
+    fid = watering.add_fertilizer(c, "Bloom", "X")
+    stock.set_stock(c, fid, 400.0, (datetime.now() - timedelta(days=10)).strftime("%Y-%m-%dT%H:%M"))
+    for back in (9, 6, 3):  # 3 × 20 ml in the last days: ~6 ml a day, 340 ml left -> plenty of waterings, but
+        ts = (datetime.now() - timedelta(days=back)).strftime("%Y-%m-%dT%H:%M")
+        watering.add_watering(c, ts=ts, liters=0, items=[(fid, 10.0)], plant_liters={pid: 2.0})
+    s = stock.status(c, fid)
+    assert s["gaenge"] > 2 and s["tage"] > 7 and not s["low"]
+    stock.set_stock(c, fid, 60.0, (datetime.now() - timedelta(days=10)).strftime("%Y-%m-%dT%H:%M"))  # 0 left
+    stock.set_stock(c, fid, 100.0, (datetime.now() - timedelta(days=9, hours=1)).strftime("%Y-%m-%dT%H:%M"))
+    s = stock.status(c, fid)
+    assert s["low"] and s["tage"] < 7
+    assert "jetzt nachbestellen" in jobs.stock_reminders(c)[0]
+    c.close()
+    assert "jetzt nachbestellen" in web.client.get("/cockpit").text

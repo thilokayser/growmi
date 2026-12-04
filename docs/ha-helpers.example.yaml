@@ -78,7 +78,10 @@ template:
         # lower bound of the wanted VPD band: by phase while the light is on, a night value while it is off
         state: >-
           {% if is_state('switch.REPLACE_grow_light', 'off') %}
-          {{ 0.4 if is_state('input_select.grow_exhaust_mode', 'Standard') else 0.6 }}
+          {# Feuchteschutz: flowering nights drier (0.8, about 70 % RH at 20 °C) against mould, other phases 0.6 #}
+          {% if is_state('input_select.grow_exhaust_mode', 'Standard') %}0.4
+          {% elif is_state('input_select.grow_phase', 'Blüte') %}0.8
+          {% else %}0.6{% endif %}
           {% elif is_state('input_select.grow_phase', 'Keimling') %}0.4
           {% elif is_state('input_select.grow_phase', 'Wachstum') %}0.8
           {% else %}1.2{% endif %}

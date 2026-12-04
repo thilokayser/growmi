@@ -19,6 +19,7 @@
 </article>{% endmacro %}
 {% block content %}
 <h1>Auswertung</h1>
+{% if missing_harvest and status != 'wachstum' %}<div class="banner" role="status"><p><b>Ernte-Daten fehlen</b> bei {% for p in missing_harvest %}<a href="{{ root }}/pflanze/{{ p.id }}">{{ nick(p) }}</a>{{ ', ' if not loop.last }}{% endfor %}. Ohne Trockengewicht fehlen hier Ertrag, Gramm pro Liter und Preis pro Gramm.</p></div>{% endif %}
 <div class="actions"><a class="btn" href="{{ root }}/export.csv">CSV exportieren</a></div>
 <nav class="segmented" aria-label="{{ tr('Filter') }}">
   {% for k, label in [("alle", tr("Alle")), ("fertig", tr("Fertig")), ("wachstum", tr("Im Wachstum"))] %}<a class="seg{{ ' active' if status == k }}" href="?status={{ k }}&amp;ansicht={{ view }}"{% if status == k %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}

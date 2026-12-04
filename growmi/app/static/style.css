@@ -504,6 +504,8 @@ output { font-size: .9rem; }
 .lightbox-next { right: .8rem; top: 50%; transform: translateY(-50%); }
 .lightbox.single .lightbox-prev, .lightbox.single .lightbox-next { display: none; }
 
+.night-tile { grid-column: 1 / -1; }
+
 /* section jump row on phones and tablets (the desktop sidebar lists the same links) */
 h2[id] { scroll-margin-top: 4.5rem; }
 .jump { display: flex; flex-direction: row; gap: .4rem; overflow-x: auto; margin: -.4rem 0 1rem; padding-bottom: .2rem; scrollbar-width: none; }

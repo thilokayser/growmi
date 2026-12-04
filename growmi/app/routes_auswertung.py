@@ -39,6 +39,8 @@ def auswertung(request: Request, conn=Depends(get_conn)):
             parts.append((label, sum(vals) / len(vals) if vals else None))
         avgs[g.sorte] = parts if any(v is not None for _, v in parts) else None
     back_url = f"/auswertung?status={status}&ansicht={view}"
-    return render(request, "auswertung.html", groups=groups, cards=cards, status=status, view=view, back_url=back_url,
+    missing_harvest = conn.execute("SELECT * FROM plant WHERE ausgezogen_am IS NOT NULL AND trocken_g IS NULL"
+                                   " ORDER BY ausgezogen_am DESC").fetchall()
+    return render(request, "auswertung.html", missing_harvest=missing_harvest, groups=groups, cards=cards, status=status, view=view, back_url=back_url,
                   now=plants.now_ts(), maxima=maxima, info=info, avgs=avgs, last_photo=last_photo,
                   klima=climate.phase_stats(conn), price=price, ranking=calc.ranking(conn, price))

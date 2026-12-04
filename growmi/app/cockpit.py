@@ -24,6 +24,48 @@ def _chart(ha, entity: str | None, title: str, unit: str, now: datetime, band: t
     return out
 
 
+NIGHT_RH_LIMIT = {"Blüte": 70}  # % at lights off; other phases tolerate more. Wet nights in flower invite mould
+NIGHT_RH_DEFAULT, NIGHT_COLD = 80, 18.0
+
+
+def last_night(conn, now: datetime) -> dict | None:
+    """The latest lights-off stretch from the hourly climate (light=0 hours in a row) against the light hours of the
+    last day: averages, extremes and the hours outside the limits."""
+    since = (now - timedelta(days=2)).date().isoformat()
+    rows = conn.execute("SELECT * FROM climate_hour WHERE day >= ? AND light IS NOT NULL ORDER BY day DESC, hour DESC",
+                        (since,)).fetchall()
+    dark, i = [], 0
+    while i < len(rows) and rows[i]["light"] == 1:
+        i += 1
+    while i < len(rows) and rows[i]["light"] == 0:
+        dark.append(rows[i])
+        i += 1
+    rh = [r["rh"] for r in dark if r["rh"] is not None]
+    temp = [r["temp"] for r in dark if r["temp"] is not None]
+    if not rh or not temp:
+        return None
+    day = [r for r in rows[:24] if r["light"] == 1]
+    phase = dark[0]["phase"] or jobs.last_box_phase(conn)
+    limit = NIGHT_RH_LIMIT.get(phase, NIGHT_RH_DEFAULT)
+    return {"day": dark[-1]["day"], "hours": len(dark), "rh_avg": sum(rh) / len(rh), "rh_max": max(rh),
+            "t_avg": sum(temp) / len(temp), "t_min": min(temp), "rh_limit": limit,
+            "humid_h": sum(v > limit for v in rh), "cold_h": sum(v < NIGHT_COLD for v in temp),
+            "day_rh": (sum(d["rh"] for d in day if d["rh"] is not None) / max(1, sum(d["rh"] is not None for d in day))) if day else None,
+            "day_t": (sum(d["temp"] for d in day if d["temp"] is not None) / max(1, sum(d["temp"] is not None for d in day))) if day else None}
+
+
+def night_alerts(night: dict | None) -> list[str]:
+    if not night:
+        return []
+    out = []
+    if night["humid_h"] >= 2:
+        out.append(tr("Letzte Nacht feucht: {h} h über {limit} % Luftfeuchte (max {max:.0f} %)",
+                      h=night["humid_h"], limit=night["rh_limit"], max=night["rh_max"]))
+    if night["cold_h"] >= 1:
+        out.append(tr("Letzte Nacht kalt: {h} h unter 18 °C (min {min:.1f} °C)", h=night["cold_h"], min=night["t_min"]))
+    return out
+
+
 def status(ha, conn, now: datetime, reminder_days: int) -> dict:
     temp = events._float(config.state(ha, "temp"))
     battery = events._float(config.state(ha, "battery"))
@@ -42,7 +84,10 @@ def status(ha, conn, now: datetime, reminder_days: int) -> dict:
     if maintenance:
         alerts.append(tr("Wartungsmodus aktiv: Abluft, Ventilator und Alarme pausieren"))
     alerts += jobs.water_reminders(conn, now, reminder_days)
-    return {"temperature": temp, "mode": mode, "online": online, "maintenance": maintenance, "alerts": alerts,
+    night = last_night(conn, now)
+    if not maintenance:
+        alerts += night_alerts(night)
+    return {"night": night, "temperature": temp, "mode": mode, "online": online, "maintenance": maintenance, "alerts": alerts,
             "battery": f"{battery:.0f}" if battery is not None else None}
 
 

@@ -35,7 +35,7 @@ def _quick(request, conn, plant_id, status=200, error=None, form=None):
     plan = plan if plan["source"] == "plan" else None
     return render(request, "schnell.html", status, p=p, active_slot=p["slot"], error=error, ok=request.query_params.get("ok"), plan=plan, tags=entries.TAGS,
                   liters=form.get("liters") or (f"{last['liters']:g}" if last else ""), recipes=recipes,
-                  rezept=form.get("rezept") or ("plan" if plan else box), due=due, phase=plants.current_phase(conn, plant_id))
+                  rezept=form.get("rezept") or watering.plant_recipe(conn, plant_id, datetime.now().date()), due=due, phase=plants.current_phase(conn, plant_id))
 
 
 @router.get("/pflanze/{plant_id}/schnell")

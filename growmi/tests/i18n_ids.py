@@ -33,7 +33,7 @@ def python_ids() -> set[str]:
 
 
 def word_list_ids() -> set[str]:
-    words = {r[1] for r in tasks.RULES} | set(plants.PHASES) | set(plants.BOX_PHASES) | set(entries.ARTEN) \
+    words = {r[1] for r in tasks.RULES} | {tasks.HARVEST_TITLE} | set(plants.PHASES) | set(plants.BOX_PHASES) | set(entries.ARTEN) \
         | set(entries.TAGS) | set(cockpit.MODES) | set(cockpit.EXHAUST_MODES) | set(plants.TYPEN.values())
     return {w for w in words if w}
 

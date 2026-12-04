@@ -58,7 +58,7 @@ def slot_cards(conn, now: datetime, reminder_days: int) -> list[dict]:
         photo = conn.execute("SELECT filename FROM photo WHERE plant_id=? ORDER BY ts DESC, id DESC LIMIT 1",
                              (pid,)).fetchone() if p["kreis"] == "foto" else None
         cards.append({**place, "plant": p, "canopy": canopy_pct(age), "phase": plants.current_phase(conn, pid),
-                      "photo": photo["filename"] if photo else None,
+                      "photo": photo["filename"] if photo else None, "rezept": watering.plant_recipe(conn, pid, now.date()),
                       "phase_day": _days(ab, now) + 1, "age_days": age, "week": age // 7 + 1,
                       "water_l": calc.plant_totals(conn, pid).water_l,
                        "water_ago": _ago(since),
@@ -153,9 +153,10 @@ def _giessen_ctx(conn, form=None, error=None, typed=None, checked=None):
         done = _watered_today(conn)
         checked = {p["id"] for p in plist if p["id"] not in done}
     ml = form.get("ml") or {}
-    return {"ferts": [{"id": i, "produkt": n} for i, n in sorted(water["ferts"].items(), key=lambda t: t[1])],
+    plant_rezept = {p["id"]: watering.plant_recipe(conn, p["id"], date.today()) for p in [*plist, *others]}
+    return {"plant_rezept": plant_rezept, "ferts": [{"id": i, "produkt": n} for i, n in sorted(water["ferts"].items(), key=lambda t: t[1])],
             "plants": plist, "others": others, "recipes": water["recipes"], "plan": water["plan"],
-            "default_rezept": form.get("rezept") or water["rezept"], "form": form, "error": error,
+            "default_rezept": form.get("rezept") or "pflanze", "form": form, "error": error,
             "ts": form.get("ts") or plants.now_ts(), "last": last, "typed": typed or {}, "ml": ml, "checked": checked,
             "common": form.get("liters_all", ""), "done": _watered_today(conn)}
 
@@ -178,8 +179,8 @@ async def giessen_post(request: Request, rezept: str = Form("wasser"),
         # ticked plants get their own amount or else the common one; without ticks (old forms) a typed amount means watered
         wanted = {pid: typed.get(pid, "").strip() or common for pid in sel} if sel else typed
         amounts, plant_ml = watering.parse_amounts(wanted, ml_typed)
-        items = watering.items_for(conn, rezept, date.today())
-        plant_ml = {pid: m or {fid: per_l * amounts[pid] for fid, per_l in items} for pid, m in plant_ml.items()}
+        items = watering.items_per_plant(conn, rezept, date.today(), list(plant_ml))
+        plant_ml = {pid: m or {fid: per_l * amounts[pid] for fid, per_l in items[pid]} for pid, m in plant_ml.items()}
         watering.add_watering(conn, ts=plants.norm_ts(ts), liters=0, items=[], plant_liters=amounts, plant_ml=plant_ml,
                               ph=plants.parse_decimal(ph) if ph.strip() else None,
                               ec=plants.parse_decimal(ec) if ec.strip() else None)
@@ -193,7 +194,7 @@ def _plant_water_page(request, conn, plant_id, status=200, error=None, form=None
     form = form or {}
     water = water_options(conn)
     return render(request, "giessen_pflanze.html", status, p=p, water=water, error=error, active_slot=p["slot"],
-                  rezept=form.get("rezept") or water["rezept"], form=form,
+                  rezept=form.get("rezept") or watering.plant_recipe(conn, plant_id, date.today()), form=form,
                   liters=form.get("liters") or (f"{last_liters(conn, plant_id):g}" if last_liters(conn, plant_id) else ""))
 
 

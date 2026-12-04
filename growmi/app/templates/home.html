@@ -39,7 +39,7 @@
       <small class="num">{{ c.water_ago }}{% if c.last_l_display %} · <span class="water-amount">{{ c.last_l_display }} L</span>{% endif %}</small>
       <small class="num">Woche {{ c.week }} · {{ c.age_days }} Tage alt · {{ '%g' % (c.water_l|round(1)) }} L</small>
       </a>
-      <a class="water-btn" href="{{ root }}/pflanze/{{ c.plant.id }}/giessen" data-name="{{ c.plant.sorte }}" data-liters="{{ c.last_l }}" aria-label="{{ tr('Gießen') }}: {{ c.plant.sorte }}">{{ icon('droplet') }}</a>
+      <a class="water-btn" href="{{ root }}/pflanze/{{ c.plant.id }}/giessen" data-name="{{ c.plant.sorte }}" data-liters="{{ c.last_l }}" data-rezept="{{ c.rezept }}" aria-label="{{ tr('Gießen') }}: {{ c.plant.sorte }}">{{ icon('droplet') }}</a>
     </div>
     {% else %}
     <a class="slot free" data-slot="{{ c.slot }}" data-pos="{{ c.pos }}" style="grid-row:{{ c.row }};grid-column:{{ c.col }}" href="{{ root }}/pflanze/neu?slot={{ c.slot }}">
@@ -95,6 +95,7 @@
       e.preventDefault();
       form.action = b.href;
       form.elements.liters.value = b.dataset.liters;
+      form.elements.rezept.value = b.dataset.rezept;  // the recipe of the plant's own phase
       document.getElementById("water-title").textContent = b.dataset.name;
       form.dispatchEvent(new Event("water-open"));
       dlg.showModal();

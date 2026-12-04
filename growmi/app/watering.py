@@ -214,6 +214,24 @@ def current_recipe(conn, today) -> dict:
             "phase": phase, "week": week}
 
 
+def plant_recipe(conn, plant_id: int, today) -> str:
+    """Recipe choice that fits the plant's own phase: this week's plan if the box is in that phase, else the
+    phase recipe; drying or harvested plants get water only. A seedling in a flowering box gets no bloom feed."""
+    phase = plants.current_phase(conn, plant_id)
+    if phase not in plants.BOX_PHASES:
+        return "wasser"
+    cur = current_recipe(conn, today)
+    return "plan" if cur["source"] == "plan" and cur["phase"] == phase else phase
+
+
+def items_per_plant(conn, rezept: str, today, plant_ids) -> dict[int, list[tuple[int, float]]]:
+    """Items for each plant: 'pflanze' resolves the recipe per plant, any other choice is the same for all."""
+    if rezept == "pflanze":
+        return {pid: items_for(conn, plant_recipe(conn, pid, today), today) for pid in plant_ids}
+    items = items_for(conn, rezept, today)
+    return {pid: items for pid in plant_ids}
+
+
 def items_for(conn, rezept: str, today) -> list[tuple[int, float]]:
     """Fertilizer items for the recipe choice of a watering form: a phase name, 'plan' or 'wasser'."""
     if rezept == "plan":

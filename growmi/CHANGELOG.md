@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.33.0
+- Watering: each plant gets the recipe of its own phase. "Alle gießen" offers and preselects "Je Pflanze das Rezept ihrer Phase" (the resolved recipe stands in brackets after each plant), the drop button, quick page and plant watering page preselect the plant's phase. A plant in growth in a flowering box no longer gets bloom feed; drying or harvested plants get water only.
+- Harvest data: 10 days after a plant is taken out a task asks for dry weight, rating and drying days; it disappears as soon as the dry weight is in. The analysis names harvested plants without dry weight. Tasks in the cockpit link to their plant.
+- Cockpit: tile "Letzte Nacht" with humidity and temperature of the last dark period against the day, and alerts when the night was humid (flowering: 2 h or more above 70 %, other phases 80 %) or cold (below 18 °C).
+- docs/ha-helpers.example.yaml: in mode Feuchteschutz the night VPD target is 0.8 in flowering.
+
 ## 0.32.2
 - Photos open in a lightbox instead of the bare JPEG: arrows, arrow keys or a swipe step through the photos of the page, Escape or a click beside the photo closes it. Ctrl/Cmd-click still opens the file.
 - Fix: plant pages and other pages without their own tab were laid out like the tent page on wide screens (headings and their content in different columns) and had no section links.

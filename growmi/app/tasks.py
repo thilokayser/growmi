@@ -17,6 +17,9 @@ RULES = [
     ("auto_ernte", "Ernte-Reife prüfen (Tag 85)", "keim", 85, "auto"),
 ]
 LOOKBACK_DAYS = 14  # a plant entered with old dates must not trigger a pile of long-past tasks
+# after harvest: without the dry weight the analysis has no yield, g per litre or price per gram
+HARVEST_KEY, HARVEST_DAYS = "ernte_daten", 10
+HARVEST_TITLE = "Trockengewicht, Bewertung und Trocknungstage eintragen"
 
 
 def _anchor(conn, plant, anchor: str) -> date | None:
@@ -48,14 +51,20 @@ def generate_tasks(conn, today: date) -> None:
             if today - timedelta(days=LOOKBACK_DAYS) <= due <= today:
                 conn.execute("INSERT OR IGNORE INTO task(plant_id, key, title, due) VALUES (?,?,?,?)",
                              (p["id"], key, title, due.isoformat()))
+    for p in conn.execute("SELECT id, ausgezogen_am FROM plant WHERE ausgezogen_am IS NOT NULL AND trocken_g IS NULL").fetchall():
+        due = date.fromisoformat(p["ausgezogen_am"][:10]) + timedelta(days=HARVEST_DAYS)
+        if today - timedelta(days=LOOKBACK_DAYS) <= due <= today:
+            conn.execute("INSERT OR IGNORE INTO task(plant_id, key, title, due) VALUES (?,?,?,?)",
+                         (p["id"], HARVEST_KEY, HARVEST_TITLE, due.isoformat()))
     conn.commit()
 
 
 def due_tasks(conn, today: date) -> list:
+    """Open tasks of plants in the box, and the harvest-data reminder of harvested plants until the dry weight is in."""
     return conn.execute(
         "SELECT t.*, p.slot, p.sorte FROM task t JOIN plant p ON p.id=t.plant_id"
-        " WHERE t.done_at IS NULL AND t.due <= ? AND p.ausgezogen_am IS NULL ORDER BY t.due, t.id",
-        (today.isoformat(),)).fetchall()
+        " WHERE t.done_at IS NULL AND t.due <= ? AND (p.ausgezogen_am IS NULL OR (t.key=? AND p.trocken_g IS NULL))"
+        " ORDER BY t.due, t.id", (today.isoformat(), HARVEST_KEY)).fetchall()
 
 
 def plant_tasks(conn, plant_id: int) -> list:

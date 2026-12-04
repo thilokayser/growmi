@@ -135,3 +135,41 @@ def test_plant_page_is_not_laid_out_like_the_tent_page(web):
     pid = seed_plant(web, 1)
     assert 'data-page="start"' in web.client.get(f"/pflanze/{pid}").text  # its tab is still Zelt ...
     assert 'data-page="home"' in web.client.get("/").text  # ... but only the tent page gets the tent layout
+
+
+def test_harvested_plant_asks_for_its_dry_weight(web):
+    from datetime import date, timedelta
+    from app import tasks
+    from tests.test_routes_home import seed_plant
+    pid = seed_plant(web, 1, "Alpha")
+    c = web.conn()
+    plants.finish_plant(c, pid, (date.today() - timedelta(days=11)).isoformat() + "T10:00")
+    tasks.generate_tasks(c, date.today())
+    assert [t["key"] for t in tasks.due_tasks(c, date.today())] == ["ernte_daten"]
+    c.close()
+    assert "Trockengewicht, Bewertung und Trocknungstage eintragen" in web.client.get("/cockpit").text
+    assert "Ernte-Daten fehlen" in web.client.get("/auswertung").text
+    c = web.conn()
+    plants.update_plant(c, pid, trocken_g=40.0)
+    assert tasks.due_tasks(c, date.today()) == []  # done as soon as the weight is in
+    c.close()
+    assert "Ernte-Daten fehlen" not in web.client.get("/auswertung").text
+
+
+def test_last_night_climate_tile_and_alerts(web):
+    from datetime import datetime
+    from app import cockpit
+    c = web.conn()
+    c.execute("INSERT INTO box_phase_change(ts, phase) VALUES ('2026-11-01T08:00', 'Blüte')")
+    for h in range(24):
+        dark = h < 4
+        c.execute("INSERT INTO climate_hour(day, hour, vpd, temp, rh, light, phase) VALUES ('2026-12-03', ?, 1, ?, ?, ?, 'Blüte')",
+                  (h, 17.0 if dark else 23.0, 75.0 if dark else 58.0, 0 if dark else 1))
+    c.commit()
+    night = cockpit.last_night(c, datetime(2026, 12, 3, 23, 0))
+    assert (night["hours"], night["humid_h"], night["cold_h"], night["rh_limit"]) == (4, 4, 4, 70)
+    assert round(night["day_rh"]) == 58
+    alerts = cockpit.night_alerts(night)
+    assert len(alerts) == 2 and "4 h über 70 %" in alerts[0] and "unter 18 °C" in alerts[1]
+    assert cockpit.night_alerts(None) == []
+    c.close()

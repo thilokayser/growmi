@@ -84,17 +84,27 @@ def test_home_today_shows_empty_state_without_links(web):
     assert "/cockpit#heute" not in page and "/cockpit#alarme" not in page
 
 
-def test_giessen_form_preselects_current_box_phase_recipe(web):
-    seed_plant(web, 1)
+def test_giessen_form_preselects_the_recipe_of_each_plants_phase(web):
+    a = seed_plant(web, 1, "Alpha")  # Wachstum
+    b = seed_plant(web, 2, "Beta", phase="Blüte")
     c = web.conn()
-    f = watering.add_fertilizer(c, "Bloom", "BioBizz")
-    watering.set_recipe(c, "Blüte", [(f, 2.0)])
+    grow, bloom = watering.add_fertilizer(c, "Grow", "BioBizz"), watering.add_fertilizer(c, "Bloom", "BioBizz")
+    watering.set_recipe(c, "Wachstum", [(grow, 1.0)])
+    watering.set_recipe(c, "Blüte", [(bloom, 2.0)])
     c.execute("INSERT INTO box_phase_change(ts, phase) VALUES ('2026-10-20T08:00', 'Blüte')")
     c.commit()
     c.close()
     r = web.client.get("/giessen")
-    assert 'value="Blüte" selected' in r.text
-    assert 'value="wasser"' in r.text
+    assert 'value="pflanze" selected' in r.text and 'value="wasser"' in r.text
+    # the plant in growth gets the growth feed although the box flowers
+    web.client.post("/giessen", data={f"sel_{a}": "on", f"sel_{b}": "on", "liters_all": "2", "rezept": "pflanze"})
+    c = web.conn()
+    got = {(r["plant_id"], r["produkt"]): r["ml"] for r in c.execute(
+        "SELECT wip.plant_id, wi.produkt, wip.ml FROM watering_item_plant wip JOIN watering_item wi ON wi.id=wip.item_id")}
+    c.close()
+    assert got == {(a, "Grow"): 2.0, (b, "Bloom"): 4.0}
+    assert 'data-rezept="Wachstum"' in web.client.get("/").text  # the drop button of the plant picks its phase
+    assert 'value="Wachstum" selected' in web.client.get(f"/pflanze/{a}/schnell").text
 
 
 def post_giessen(web, liters="2", plant_ids=(), ml=None, **form):

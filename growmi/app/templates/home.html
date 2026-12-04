@@ -37,6 +37,7 @@
       <span class="chip ph-{{ c.phase }}">{{ tr(c.phase) }}</span>{% if c.plant.typ %}<small>{{ c.plant.typ|typ }}</small>{% endif %}
       <small class="num">Tag {{ c.phase_day }} in dieser Phase</small>
       <small class="num">{{ c.water_ago }}{% if c.last_l_display %} · <span class="water-amount">{{ c.last_l_display }} L</span>{% endif %}</small>
+      {% if c.trend %}<small>{{ tr('trinkt weniger als sonst') if c.trend == 'weniger' else tr('trinkt mehr als sonst') }}</small>{% endif %}
       <small class="num">Woche {{ c.week }} · {{ c.age_days }} Tage alt · {{ '%g' % (c.water_l|round(1)) }} L</small>
       </a>
       <a class="water-btn" href="{{ root }}/pflanze/{{ c.plant.id }}/giessen" data-name="{{ c.plant.sorte }}" data-liters="{{ c.last_l }}" data-rezept="{{ c.rezept }}" aria-label="{{ tr('Gießen') }}: {{ c.plant.sorte }}">{{ icon('droplet') }}</a>

@@ -1,6 +1,6 @@
 from datetime import datetime, time, timedelta
 
-from . import climate, config, events, heatmap, jobs, phase_link, settings, tasks
+from . import climate, config, events, heatmap, jobs, phase_link, settings, tasks, thirst
 from .i18n import tr
 
 MODES = ("Auto", "Dauer an", "Dauer aus")
@@ -84,6 +84,7 @@ def status(ha, conn, now: datetime, reminder_days: int) -> dict:
     if maintenance:
         alerts.append(tr("Wartungsmodus aktiv: Abluft, Ventilator und Alarme pausieren"))
     alerts += jobs.water_reminders(conn, now, reminder_days)
+    alerts += thirst.alerts(conn, now.date())
     night = last_night(conn, now)
     if not maintenance:
         alerts += night_alerts(night)

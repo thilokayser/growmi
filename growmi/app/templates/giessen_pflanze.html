@@ -5,6 +5,7 @@
 {% block content %}
 <h1>{{ icon('droplet') }} {{ p.sorte }}</h1>
 <p class="muted">{{ slot_label(p.slot) }}</p>
+{% if hint %}<p class="muted">{{ hint }}</p>{% endif %}
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 {{ water_form(root ~ '/pflanze/' ~ p.id ~ '/giessen', liters, rezept, water, form.ph or '', form.ec or '') }}
 {{ water_preview_js(water) }}

@@ -20,6 +20,7 @@
 
 <section class="quick" aria-labelledby="q-giessen">
   <h2 id="q-giessen">Gießen</h2>
+  {% if hint %}<p class="muted">{{ hint }}</p>{% endif %}
   <form method="post" action="{{ root }}/pflanze/{{ p.id }}/schnell/giessen">
     <label><span>Liter <span class="req" aria-hidden="true">*</span></span><input name="liters" inputmode="decimal" required value="{{ liters }}"></label>
     <label>Rezept

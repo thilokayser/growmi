@@ -3,8 +3,8 @@ from datetime import datetime
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
-from . import cockpit, config, entries, jobs, plants, qr, tasks, watering
-from .routes_home import live_values
+from . import cockpit, config, entries, jobs, plants, qr, tasks, thirst, watering
+from .routes_home import last_liters, live_values
 from .routes_plants import _plant_or_404
 from .web import get_conn, redirect, render
 
@@ -25,8 +25,7 @@ def slot_entry(request: Request, slot: int, conn=Depends(get_conn)):
 
 def _quick(request, conn, plant_id, status=200, error=None, form=None):
     p = _plant_or_404(conn, plant_id)
-    last = conn.execute("SELECT wp.liters FROM watering_plant wp JOIN watering w ON w.id=wp.watering_id"
-                        " WHERE wp.plant_id=? ORDER BY w.ts DESC, w.id DESC LIMIT 1", (plant_id,)).fetchone()
+    sug = thirst.suggestion(conn, plant_id, datetime.now().date())
     box = jobs.last_box_phase(conn) or "Wachstum"
     recipes = {ph: watering.get_recipe(conn, ph) for ph in plants.BOX_PHASES}
     due = [t for t in tasks.due_tasks(conn, datetime.now().date()) if t["plant_id"] == plant_id]
@@ -34,7 +33,7 @@ def _quick(request, conn, plant_id, status=200, error=None, form=None):
     plan = watering.current_recipe(conn, datetime.now().date())
     plan = plan if plan["source"] == "plan" else None
     return render(request, "schnell.html", status, p=p, active_slot=p["slot"], error=error, ok=request.query_params.get("ok"), plan=plan, tags=entries.TAGS,
-                  liters=form.get("liters") or (f"{last['liters']:g}" if last else ""), recipes=recipes,
+                  hint=thirst.hint(sug), liters=form.get("liters") or thirst.liters_text(sug, last_liters(conn, plant_id)), recipes=recipes,
                   rezept=form.get("rezept") or watering.plant_recipe(conn, plant_id, datetime.now().date()), due=due, phase=plants.current_phase(conn, plant_id))
 
 

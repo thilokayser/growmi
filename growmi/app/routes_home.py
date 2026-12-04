@@ -4,7 +4,7 @@ from datetime import date, datetime, timedelta
 from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
 from fastapi.responses import FileResponse, Response
 
-from . import calc, cockpit, config, entries, heatmap, images, jobs, phase_link, plants, tasks, watering
+from . import calc, cockpit, config, entries, heatmap, images, jobs, phase_link, plants, tasks, thirst, watering
 from .routes_plants import _plant_or_404
 from .web import get_conn, redirect, render
 from .i18n import tr
@@ -55,6 +55,7 @@ def slot_cards(conn, now: datetime, reminder_days: int) -> list[dict]:
         age = _days(p["keimdatum"] or p["eingesetzt_am"], now)
         since = calc.days_since_water(conn, pid, now.date())
         liters = last_liters(conn, pid)
+        sug = thirst.suggestion(conn, pid, now.date())
         photo = conn.execute("SELECT filename FROM photo WHERE plant_id=? ORDER BY ts DESC, id DESC LIMIT 1",
                              (pid,)).fetchone() if p["kreis"] == "foto" else None
         cards.append({**place, "plant": p, "canopy": canopy_pct(age), "phase": plants.current_phase(conn, pid),
@@ -63,7 +64,7 @@ def slot_cards(conn, now: datetime, reminder_days: int) -> list[dict]:
                       "water_l": calc.plant_totals(conn, pid).water_l,
                        "water_ago": _ago(since),
                        "last_l_display": f"{liters:.3f}".rstrip("0").rstrip(".") if liters else "",
-                       "last_l": f"{liters:g}" if liters else "", "thirsty": since is None or since >= reminder_days})
+                       "last_l": thirst.liters_text(sug, liters), "trend": sug["trend"] if sug else None, "thirsty": since is None or since >= reminder_days})
     return cards
 
 
@@ -148,7 +149,8 @@ def _giessen_ctx(conn, form=None, error=None, typed=None, checked=None):
     others = [p for p in conn.execute("SELECT id, slot, sorte FROM plant ORDER BY id DESC") if p["id"] not in current]
     water = water_options(conn)
     # a plant is mostly watered the same amount: show its last one as the hint for an own amount
-    last = {p["id"]: f"{last_liters(conn, p['id']):g}" for p in [*plist, *others] if last_liters(conn, p["id"])}
+    last = {p["id"]: t for p in [*plist, *others]
+            if (t := thirst.liters_text(thirst.suggestion(conn, p["id"], date.today()), last_liters(conn, p["id"])))}
     if checked is None:  # whoever was watered alone today stays unticked: no double watering
         done = _watered_today(conn)
         checked = {p["id"] for p in plist if p["id"] not in done}
@@ -193,9 +195,10 @@ def _plant_water_page(request, conn, plant_id, status=200, error=None, form=None
     p = _plant_or_404(conn, plant_id)
     form = form or {}
     water = water_options(conn)
-    return render(request, "giessen_pflanze.html", status, p=p, water=water, error=error, active_slot=p["slot"],
+    sug = thirst.suggestion(conn, plant_id, date.today())
+    return render(request, "giessen_pflanze.html", status, p=p, water=water, hint=thirst.hint(sug), error=error, active_slot=p["slot"],
                   rezept=form.get("rezept") or watering.plant_recipe(conn, plant_id, date.today()), form=form,
-                  liters=form.get("liters") or (f"{last_liters(conn, plant_id):g}" if last_liters(conn, plant_id) else ""))
+                  liters=form.get("liters") or thirst.liters_text(sug, last_liters(conn, plant_id)))
 
 
 @router.get("/pflanze/{plant_id}/giessen")

@@ -55,6 +55,44 @@
       });
       label();
     })();
+    {% if not public %}(function () {
+      // section links from the page's own <h2>s (settings brings its own): in the sidebar on desktop, as a jump row on phones
+      if (document.querySelector(".subnav") || document.body.dataset.page === "start") return;  // the tent page is short
+      var hs = [].filter.call(document.querySelectorAll("main h2"), function (h) {
+        return h.textContent.trim() && !h.classList.contains("visually-hidden") && !h.closest("dialog, .postcard");
+      });
+      if (hs.length < 3) return;
+      var taken = {}, links = [];
+      hs.forEach(function (h) {
+        if (!h.id) {
+          var s = h.textContent.trim().toLowerCase().replace(/ß/g, "ss").normalize("NFD").replace(/[̀-ͯ]/g, "")
+            .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "abschnitt", id = s, n = 2;
+          while (taken[id] || document.getElementById(id)) id = s + "-" + n++;
+          h.id = id;
+        }
+        taken[h.id] = true;
+        links.push('<a href="#' + h.id + '">' + h.textContent.trim().replace(/[&<>"]/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }) + "</a>");
+      });
+      var label = {{ tr("Abschnitte")|tojson }};
+      var side = document.createElement("nav"), jump = document.createElement("nav");
+      side.className = "subnav"; jump.className = "jump";
+      side.setAttribute("aria-label", label); jump.setAttribute("aria-label", label);
+      side.innerHTML = jump.innerHTML = links.join("");
+      document.querySelector(".appbar-tools").before(side);
+      var h1 = document.querySelector("main h1");
+      if (h1) h1.after(jump);
+      if (!("IntersectionObserver" in window)) return;
+      var all = document.querySelectorAll(".subnav a, .jump a");
+      var io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (e) {
+          if (!e.isIntersecting) return;
+          all.forEach(function (a) {
+            if (a.getAttribute("href") === "#" + e.target.id) a.setAttribute("aria-current", "location"); else a.removeAttribute("aria-current");
+          });
+        });
+      }, {rootMargin: "0px 0px -70% 0px"});
+      hs.forEach(function (h) { io.observe(h); });
+    })();{% endif %}
     (function () {
       // desktop only (CSS hides the button below 60rem): sidebar with icons only, remembered per browser
       var b = document.querySelector("[data-nav-toggle]");

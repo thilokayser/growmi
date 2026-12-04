@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.32.0
+- Section links on every longer page (Cockpit, Stammdaten, Auswertung, plant page …): in the desktop sidebar, with the section on screen marked, and as a swipeable jump row under the title on phones and with a collapsed sidebar.
+- Cockpit: climate tiles across the top, then two independent columns from 80 rem (alarms, due today, devices | maintenance, last 24 hours, events), so no more gaps next to tall sections. Phones keep one column in the same order. Alarm and "nothing due" boxes use the full width.
+- Settings: the tab bar wraps on phones, so no tab hides off screen.
+
 ## 0.31.0
 - Settings: five tabs (General, Climate and light, Devices, Power and notifications, Backup) instead of one long page. All tabs are one form, so saving keeps every value; after saving the same tab stays open.
 - Desktop sidebar: lists the tabs, under the open tab its sections, and marks the section at the top of the screen.

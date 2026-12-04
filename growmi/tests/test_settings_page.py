@@ -110,3 +110,15 @@ def test_sidebar_can_be_collapsed(web):
     t = web.client.get("/").text
     assert "data-nav-toggle" in t and 'aria-expanded="true"' in t and 'localStorage.getItem("growmi-nav")' in t
     assert 'class="appbar-tools"' in t and 'data-page="start"' in t
+
+
+def test_cockpit_columns_keep_the_phone_order(web):
+    t = web.client.get("/cockpit").text
+    assert t.count('class="cockpit-col"') == 2 and 'class="cockpit-cols"' in t
+    order = [t.index(f'id="{s}"') for s in ("alarme", "heute", "wartung", "mehr")]
+    assert order == sorted(order)
+
+
+def test_pages_build_their_section_links(web):
+    t = web.client.get("/stammdaten").text
+    assert 'side.className = "subnav"; jump.className = "jump";' in t and 'dataset.page === "start"' in t

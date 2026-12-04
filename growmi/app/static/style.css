@@ -460,6 +460,7 @@ output { font-size: .9rem; }
     border-left: 1px solid var(--hairline); }
   .subnav-sections.open { display: flex; }
   .subnav-sections a { min-height: 2.2rem; font-size: .86rem; }
+  .subnav > a[aria-current="location"] { color: var(--text); box-shadow: inset 3px 0 0 var(--accent); }
   .subnav-sections a[aria-current="location"] { color: var(--text); box-shadow: inset 3px 0 0 var(--accent); }
   body { padding-left: 15rem; }  /* the content centres in the space right of the sidebar */
   body.kiosk { padding-left: 0; }
@@ -479,8 +480,8 @@ output { font-size: .9rem; }
 }
 
 /* settings: one tab per group, all fields stay in one form so saving never drops another tab's values */
-.tabs { display: flex; flex-direction: row; gap: .3rem; overflow-x: auto; padding: .3rem; margin: 0 0 1rem; border-radius: 999px; background: var(--bg-alt);
-  border: 1px solid var(--hairline); scrollbar-width: none; }
+.tabs { display: flex; flex-flow: row wrap; gap: .3rem; padding: .3rem; margin: 0 0 1rem; border-radius: 1.5rem; background: var(--bg-alt);
+  border: 1px solid var(--hairline); }  /* wraps on phones, so no tab hides off screen */
 .tabs a { flex: none; display: inline-flex; align-items: center; min-height: 2.6rem; padding: 0 1rem; border-radius: 999px;
   color: var(--muted); text-decoration: none; font-weight: 600; white-space: nowrap; }
 .tabs a[aria-current="true"] { color: var(--on-accent); background: var(--accent); }
@@ -489,12 +490,24 @@ output { font-size: .9rem; }
 .tab-panel > h2:first-child { margin-top: .4rem; }
 @media (min-width: 60rem) { html:not([data-nav="collapsed"]) .tabs { display: none; } }  /* the sidebar lists the tabs */
 
+/* section jump row on phones and tablets (the desktop sidebar lists the same links) */
+h2[id] { scroll-margin-top: 4.5rem; }
+.jump { display: flex; flex-direction: row; gap: .4rem; overflow-x: auto; margin: -.4rem 0 1rem; padding-bottom: .2rem; scrollbar-width: none; }
+.jump a { flex: none; min-height: 2.4rem; padding: 0 .9rem; border-radius: 999px; background: var(--surface); border: 1px solid var(--hairline);
+  color: var(--text); font-size: .9rem; font-weight: 600; white-space: nowrap; }
+.jump a[aria-current="location"] { border-color: var(--accent); }
+@media (min-width: 60rem) { html:not([data-nav="collapsed"]) .jump { display: none; } }
+
+/* cockpit: one column on phones; from 80rem two independent columns, so a tall section leaves no gap beside it */
+p.all-clear, p.error { max-width: none; }
+@media (min-width: 80rem) {
+  body[data-page="cockpit"] main { max-width: 76rem; }
+  .cockpit-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 2rem; align-items: start; }
+}
+
 /* wide screens: data pages use the room, forms keep a readable width */
 @media (min-width: 90rem) {
   body:is([data-page="start"], [data-page="cockpit"], [data-page="auswertung"], [data-page="verlauf"]) main { max-width: 80rem; }
-  body[data-page="cockpit"] main { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 2rem;
-    align-items: start; grid-auto-flow: row dense; }
-  body[data-page="cockpit"] main > :not(section) { grid-column: 1 / -1; }
   body[data-page="start"] main { display: grid; grid-template-columns: minmax(0, 1fr) 24rem; column-gap: 2rem; align-items: start;
     grid-template-areas: "title title" "plants today" "plants undo" "plants climate" "plants ."; grid-template-rows: auto auto auto auto 1fr; }
   body[data-page="start"] main > h1 { grid-area: title; }

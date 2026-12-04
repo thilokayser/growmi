@@ -23,6 +23,20 @@
     <tr><th scope="row">Ø Luftfeuchte nachts</th><td class="num">{{ ('%.0f %%' % r.night_rh) if r.night_rh is not none else '–' }}</td></tr>
     </tbody>
   </table>
+  <h3>Kosten pro Pflanze</h3>
+  <p class="muted">Der Strom eines Tages wird auf die Pflanzen verteilt, die an dem Tag im Zelt standen.</p>
+  <table>
+    <thead><tr><th scope="col">Pflanze</th><th scope="col">Strom</th><th scope="col">Kosten</th><th scope="col">Ertrag</th><th scope="col">€ pro g</th></tr></thead>
+    <tbody>
+    {% for x in r.per_plant %}
+    <tr class="plant"><th scope="row" data-label="Pflanze"><a href="{{ root }}/pflanze/{{ x.plant.id }}">{{ nick(x.plant) }}</a></th>
+      <td class="num" data-label="Strom">{{ '%.1f kWh' % x.kwh }}</td>
+      <td class="num" data-label="Kosten">{{ '%.2f €' % x.cost_eur }}</td>
+      <td class="num" data-label="Ertrag">{{ ('%g g' % x.yield_g) if x.yield_g else '–' }}</td>
+      <td class="num" data-label="€ pro g">{{ ('%.2f €/g' % x.eur_per_g) if x.eur_per_g else '–' }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
 </section>
 {% endfor %}
 {% endblock %}

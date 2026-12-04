@@ -61,3 +61,17 @@ def test_page_renders_and_is_linked(web):
     assert r.status_code == 200
     assert "Durchgang 01.09.2026" in r.text and f"/pflanze/{pid}" in r.text
     assert "/auswertung/durchgaenge" in web.client.get("/auswertung").text
+
+
+def test_cost_per_plant_splits_each_days_power_between_the_plants_present(conn):
+    from app import plants, runs
+    a = plants.add_plant(conn, sorte="A", hersteller="", keimdatum="2026-10-01", slot=1, phase="Wachstum", eingesetzt_am="2026-10-01T08:00")
+    b = plants.add_plant(conn, sorte="B", hersteller="", keimdatum="2026-10-02", slot=2, phase="Wachstum", eingesetzt_am="2026-10-02T08:00")
+    plants.finish_plant(conn, a, "2026-10-02T20:00", trocken_g=10.0)
+    for day in ("2026-10-01", "2026-10-02", "2026-10-03"):
+        conn.execute("INSERT INTO climate_day(day, kwh) VALUES (?, 3.0)", (day,))
+    conn.commit()
+    r = runs.runs(conn, 0.5)[0]
+    pp = {x["plant"]["id"]: x for x in r["per_plant"]}
+    assert pp[a]["kwh"] == 4.5 and pp[a]["eur_per_g"] == 0.225  # day 1 alone, day 2 shared
+    assert pp[b]["kwh"] >= 4.5 and pp[b]["eur_per_g"] is None

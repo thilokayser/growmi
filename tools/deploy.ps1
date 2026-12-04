@@ -40,6 +40,8 @@ if (-not (Test-NetConnection $HaHost -Port $SshPort -InformationLevel Quiet -War
     "ssh: port $SshPort closed - start the update in the add-on store"
     exit 0
 }
-$remote = "ha store reload >/dev/null && (ha apps update local_growmi 2>/dev/null || ha addons update local_growmi) && (ha apps info local_growmi 2>/dev/null || ha addons info local_growmi) | grep -E '^(version|state):'"
-ssh -o BatchMode=yes -o ConnectTimeout=10 -o StrictHostKeyChecking=accept-new -p $SshPort "$SshUser@$HaHost" $remote
+$info = "(ha apps info local_growmi 2>/dev/null || ha addons info local_growmi)"
+$remote = "ha store reload >/dev/null && if $info | grep -q '^update_available: true'; then (ha apps update local_growmi 2>/dev/null || ha addons update local_growmi); else echo 'already up to date'; fi && $info | grep -E '^(version|state):'"
+# Windows OpenSSH breaks with "Corrupted MAC on input" on the add-on's default cipher; GCM carries its own MAC
+ssh -o Ciphers=aes256-gcm@openssh.com -o BatchMode=yes -o ConnectTimeout=10 -o StrictHostKeyChecking=accept-new -p $SshPort "$SshUser@$HaHost" $remote
 if ($LASTEXITCODE -ne 0) { "ssh: update failed ($LASTEXITCODE) - start it in the add-on store"; exit 3 }

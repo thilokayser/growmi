@@ -8,11 +8,14 @@
   {% include "_theme_head.html" %}
   <link rel="stylesheet" href="{{ root }}/static/style.css?v={{ css_v }}">
 </head>
-<body>
+<body data-page="{{ active }}">
   {% from "icons.html" import icon %}
   <a class="skip" href="#main">Zum Inhalt springen</a>
   <header class="appbar">
-    {% if public %}<span class="brand">{{ icon('sprout') }}<span>Growmi</span></span>{% else %}<a class="brand" href="{{ root }}/">{{ icon('sprout') }}<span>Growmi</span></a>{% endif %}
+    <div class="appbar-head">
+    {% if public %}<span class="brand">{{ icon('sprout') }}<span>Growmi</span></span>{% else %}<a class="brand" href="{{ root }}/" title="Growmi">{{ icon('sprout') }}<span>Growmi</span></a>{% endif %}
+    <button type="button" class="icon-btn nav-toggle" data-nav-toggle aria-expanded="true" aria-label="{{ tr('Seitenleiste einklappen') }}" title="{{ tr('Seitenleiste einklappen') }}">{{ icon('panel-left') }}</button>
+    </div>
     {% if public %}
     <nav class="app-nav" aria-label="Plätze">
       {% for n in slots() %}<a href="{{ root }}/platz/{{ n }}"{% if active_slot == n %} aria-current="page"{% endif %}>{{ icon('sprout') }}<span>Platz {{ n }}</span></a>{% endfor %}
@@ -20,14 +23,16 @@
     </nav>
     {% else %}<nav class="app-nav" aria-label="Hauptnavigation">
       {% for key, label, path, ic in [("start", tr("Zelt"), "/", "tent"), ("cockpit", tr("Cockpit"), "/cockpit", "gauge"), ("verlauf", tr("Verlauf"), "/verlauf", "activity"), ("auswertung", tr("Auswertung"), "/auswertung", "chart"), ("stammdaten", tr("Stammdaten"), "/stammdaten", "database"), ("einstellungen", tr("Einstellungen"), "/einstellungen", "sliders")] %}
-      <a href="{{ root }}{{ path }}"{% if active == key %} aria-current="page"{% endif %}>{{ icon(ic) }}<span>{{ label }}</span></a>
+      <a href="{{ root }}{{ path }}" title="{{ label }}"{% if active == key %} aria-current="page"{% endif %}>{{ icon(ic) }}<span>{{ label }}</span></a>
       {% endfor %}
     </nav>{% endif %}
     {% block subnav %}{% endblock %}
+    <div class="appbar-tools">
     <a class="icon-btn" href="{{ root }}/kiosk" aria-label="{{ tr('Anzeige-Modus öffnen') }}" title="{{ tr('Anzeige-Modus öffnen') }}">{{ icon('maximize') }}</a>
     <button type="button" class="icon-btn theme-btn" data-theme-toggle aria-label="Darstellung wechseln">
       <span data-mode="auto">{{ icon('monitor') }}</span><span data-mode="dark">{{ icon('moon') }}</span><span data-mode="light">{{ icon('sun') }}</span>
     </button>
+    </div>
   </header>
   <main id="main">{% block content %}{% endblock %}</main>
   <script>
@@ -49,6 +54,24 @@
         label();
       });
       label();
+    })();
+    (function () {
+      // desktop only (CSS hides the button below 60rem): sidebar with icons only, remembered per browser
+      var b = document.querySelector("[data-nav-toggle]");
+      if (!b) return;
+      var texts = {{ {"open": tr("Seitenleiste einklappen"), "closed": tr("Seitenleiste ausklappen")}|tojson }};
+      function sync() {
+        var closed = document.documentElement.dataset.nav === "collapsed";
+        b.setAttribute("aria-expanded", String(!closed));
+        b.setAttribute("aria-label", texts[closed ? "closed" : "open"]); b.title = texts[closed ? "closed" : "open"];
+      }
+      b.addEventListener("click", function () {
+        var closed = document.documentElement.dataset.nav !== "collapsed";
+        if (closed) document.documentElement.dataset.nav = "collapsed"; else delete document.documentElement.dataset.nav;
+        try { closed ? localStorage.setItem("growmi-nav", "collapsed") : localStorage.removeItem("growmi-nav"); } catch (e) {}
+        sync();
+      });
+      sync();
     })();
   </script>
 </body>

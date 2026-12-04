@@ -123,7 +123,7 @@ p { max-width: 65ch; }
 
 /* forms and panels */
 form { display: flex; flex-direction: column; gap: .9rem; }
-main > form, main > details, main > fieldset, .sorte-group > table, main > table, main > .tent {
+main > form, main > details, main > fieldset, .sorte-group > table, main > table, main > .tent, .home-plants > .tent {
   border-radius: var(--radius); }
 main > form:not(.inline-form), main > details { background: var(--surface); border: 1px solid var(--hairline);
   box-shadow: var(--shadow); padding: 1rem 1.1rem; margin-top: 1rem; }
@@ -438,23 +438,71 @@ output { font-size: .9rem; }
 
 /* desktop: the app bar becomes a sidebar, settings sections are listed under it */
 .subnav { display: none; }
+.appbar-head, .appbar-tools { display: flex; align-items: center; gap: .5rem; }
+.nav-toggle { display: none; }
 @media (min-width: 60rem) {
-  /* brand and the two icon buttons share the first row, so a long section list never pushes them out of view */
-  .appbar { position: fixed; top: 0; bottom: 0; left: 0; width: 15rem; z-index: 10; flex-flow: row wrap;
-    align-items: center; align-content: flex-start; justify-content: flex-start; gap: .8rem .35rem; padding: 1.2rem .9rem; overflow-y: auto;
+  .appbar { position: fixed; top: 0; bottom: 0; left: 0; width: 15rem; z-index: 10; flex-direction: column;
+    align-items: stretch; justify-content: flex-start; gap: .8rem; padding: 1.2rem .9rem 0; overflow-y: auto;
     background: color-mix(in srgb, var(--bg-alt) 70%, transparent); border-right: 1px solid var(--hairline); }
-  .appbar .brand { flex: 1; min-width: 0; padding-left: .4rem; }
-  .appbar > .icon-btn { width: 2.4rem; height: 2.4rem; }
-  .appbar > nav { flex-basis: 100%; order: 1; }
-  .appbar > .subnav { order: 2; }
+  .appbar-head { justify-content: space-between; }
+  .appbar .brand { min-width: 0; padding-left: .4rem; }
+  .nav-toggle { display: inline-flex; width: 2.4rem; height: 2.4rem; }
+  /* kiosk and display-mode buttons stay at the bottom edge, also when the section list is long */
+  .appbar-tools { position: sticky; bottom: 0; margin-top: auto; padding: .7rem 0 1rem; background: var(--bg-alt);
+    border-top: 1px solid var(--hairline); }
   nav { flex-direction: column; gap: .15rem; }
   nav a { min-height: 2.75rem; }
   .subnav { display: flex; flex-direction: column; gap: .1rem; padding-top: .8rem; border-top: 1px solid var(--hairline); }
   .subnav a { padding: .35rem .9rem; border-radius: .6rem; color: var(--muted); text-decoration: none; font-size: .92rem; }
   .subnav a:hover { color: var(--text); background: var(--surface); }
+  .subnav a[aria-current="true"] { color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); font-weight: 600; }
+  .subnav-sections { display: none; flex-direction: column; gap: .05rem; margin: 0 0 .3rem .9rem; padding-left: .5rem;
+    border-left: 1px solid var(--hairline); }
+  .subnav-sections.open { display: flex; }
+  .subnav-sections a { min-height: 2.2rem; font-size: .86rem; }
+  .subnav-sections a[aria-current="location"] { color: var(--text); box-shadow: inset 3px 0 0 var(--accent); }
   body { padding-left: 15rem; }  /* the content centres in the space right of the sidebar */
   body.kiosk { padding-left: 0; }
   main { margin: 0 auto; max-width: 52rem; padding-top: 2rem; }
+
+  /* collapsed sidebar: icons only, names as tooltips */
+  html[data-nav="collapsed"] .appbar { width: 4.6rem; align-items: center; padding-inline: .5rem; }
+  html[data-nav="collapsed"] body:not(.kiosk) { padding-left: 4.6rem; }
+  html[data-nav="collapsed"] .appbar-head, html[data-nav="collapsed"] .appbar-tools { flex-direction: column; }
+  html[data-nav="collapsed"] .appbar .brand { padding-left: 0; }
+  html[data-nav="collapsed"] .brand > span, html[data-nav="collapsed"] .app-nav a > span { position: absolute; width: 1px; height: 1px;
+    overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  html[data-nav="collapsed"] .app-nav a { justify-content: center; width: 2.9rem; padding: 0; }
+  html[data-nav="collapsed"] .subnav { display: none; }
+  html[data-nav="collapsed"] .nav-toggle .i { transform: scaleX(-1); }
+  html[data-nav="collapsed"] .appbar-tools { width: 100%; }
+}
+
+/* settings: one tab per group, all fields stay in one form so saving never drops another tab's values */
+.tabs { display: flex; flex-direction: row; gap: .3rem; overflow-x: auto; padding: .3rem; margin: 0 0 1rem; border-radius: 999px; background: var(--bg-alt);
+  border: 1px solid var(--hairline); scrollbar-width: none; }
+.tabs a { flex: none; display: inline-flex; align-items: center; min-height: 2.6rem; padding: 0 1rem; border-radius: 999px;
+  color: var(--muted); text-decoration: none; font-weight: 600; white-space: nowrap; }
+.tabs a[aria-current="true"] { color: var(--on-accent); background: var(--accent); }
+.tab-panel { display: flex; flex-direction: column; gap: .9rem; }
+.tab-panel[hidden] { display: none; }
+.tab-panel > h2:first-child { margin-top: .4rem; }
+@media (min-width: 60rem) { html:not([data-nav="collapsed"]) .tabs { display: none; } }  /* the sidebar lists the tabs */
+
+/* wide screens: data pages use the room, forms keep a readable width */
+@media (min-width: 90rem) {
+  body:is([data-page="start"], [data-page="cockpit"], [data-page="auswertung"], [data-page="verlauf"]) main { max-width: 80rem; }
+  body[data-page="cockpit"] main { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 2rem;
+    align-items: start; grid-auto-flow: row dense; }
+  body[data-page="cockpit"] main > :not(section) { grid-column: 1 / -1; }
+  body[data-page="start"] main { display: grid; grid-template-columns: minmax(0, 1fr) 24rem; column-gap: 2rem; align-items: start;
+    grid-template-areas: "title title" "plants today" "plants undo" "plants climate" "plants ."; grid-template-rows: auto auto auto auto 1fr; }
+  body[data-page="start"] main > h1 { grid-area: title; }
+  body[data-page="start"] .home-today { grid-area: today; }
+  body[data-page="start"] .home-undo { grid-area: undo; }
+  body[data-page="start"] .home-plants { grid-area: plants; }
+  body[data-page="start"] .home-climate { grid-area: climate; }
+  body[data-page="start"] .home-climate > h2:first-child { margin-top: 1rem; }
 }
 
 /* Auswertung: filter links, postcards, photo upload */

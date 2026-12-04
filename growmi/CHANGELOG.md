@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.31.0
+- Settings: five tabs (General, Climate and light, Devices, Power and notifications, Backup) instead of one long page. All tabs are one form, so saving keeps every value; after saving the same tab stays open.
+- Desktop sidebar: lists the tabs, under the open tab its sections, and marks the section at the top of the screen.
+- Desktop sidebar: collapses to an icon bar with the button next to the logo; the browser remembers it. Kiosk and display-mode buttons stay at the bottom edge.
+- Wide screens (from 90 rem): Zelt shows the plants next to today and climate, Cockpit uses two columns, Auswertung and Verlauf get more width.
+
 ## 0.30.2
 - Desktop: the sidebar is back. A missing bracket in the stylesheet of 0.30.1 made every rule after the jar labels print-only, so the menu became a wide top bar and the settings sections were spread across it.
 - Desktop sidebar: the display-mode and kiosk buttons sit next to the Growmi logo, so a long section list no longer pushes them out of view.

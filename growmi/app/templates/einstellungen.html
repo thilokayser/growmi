@@ -13,17 +13,10 @@
 {% endmacro %}
 {% block subnav %}
 <nav class="subnav" aria-label="Abschnitte">
-  <a href="#sprache">Sprache</a>
-  <a href="#klima">Klima</a>
-  <a href="#box-phase-und-licht">Box-Phase und Licht</a>
-  <a href="#spitznamen">Spitznamen</a>
-  <a href="#phasen-kopplung">Phasen-Kopplung</a>
-  <a href="#vpd-baender-kpa">VPD-Bänder (kPa)</a>
-  <a href="#ventilator-abluft-wartung">Ventilator, Abluft, Wartung</a>
-  <a href="#strom-und-meldungen">Strom und Meldungen</a>
-  <a href="#geraete">Geräte</a>
-  <a href="#plaetze">Plätze</a>
-  <a href="#sicherung">Sicherung</a>
+  {% for key, label, sections in groups %}
+  <a href="#tab-{{ key }}" data-tab-link="{{ key }}">{{ label }}</a>
+  {% if sections|length > 1 %}<div class="subnav-sections" data-group="{{ key }}">{% for id, title in sections %}<a href="#{{ id }}">{{ title }}</a>{% endfor %}</div>{% endif %}
+  {% endfor %}
 </nav>
 {% endblock %}
 {% block content %}
@@ -32,9 +25,12 @@
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 <p class="muted">Ordne hier deine Home-Assistant-Entities zu. Felder, die du leer lässt, bleiben ausgeblendet. „Testen“ zeigt den aktuellen Wert aus Home Assistant.</p>
 
+<nav class="tabs" aria-label="Bereiche">{% for key, label, sections in groups %}<a href="#tab-{{ key }}" data-tab-link="{{ key }}">{{ label }}</a>{% endfor %}</nav>
+
 {% for name, items in lists.items() %}<datalist id="dl-{{ name }}">{% for i in items %}<option value="{{ i }}">{% endfor %}</datalist>{% endfor %}
 
 <form method="post" action="{{ root }}/einstellungen" id="settings">
+  <section class="tab-panel" id="tab-allgemein" data-tab="allgemein">
   <h2 id="sprache">Sprache</h2>
   <label>Oberfläche
     <select name="lang">
@@ -44,6 +40,17 @@
     </select>
     <small class="muted">{{ tr('Gilt für die ganze Installation. Bereits gespeicherte Ereignisse behalten die Sprache, in der sie entstanden sind.') }}</small></label>
 
+  <h2 id="spitznamen">Spitznamen</h2>
+  <label class="check"><input type="checkbox" name="nicknames" {{ 'checked' if cfg.nicknames }}> Pflanzen Spitznamen geben (zeigt den Namen anstelle der Sorte, die Sorte bleibt daneben)</label>
+
+  <h2 id="plaetze">Plätze</h2>
+  <label>Ein Name pro Zeile, 1 bis 8 Plätze. Der erste steht vorne links, dann nach rechts und nach hinten.
+    <textarea name="slots" rows="6">{{ slot_text }}</textarea></label>
+  <p class="muted">Pflanzen auf wegfallenden Plätzen verhindern das Speichern. Erst verschieben oder ausziehen.</p>
+
+  <button class="btn">Speichern</button>
+  </section>
+  <section class="tab-panel" id="tab-klima" data-tab="klima">
   <h2 id="klima">Klima</h2>
   {{ entity_field('temp', 'Temperatur', 'sensor') }}
   {{ entity_field('rh', 'Luftfeuchte', 'sensor') }}
@@ -56,8 +63,6 @@
   {{ entity_field('light_on', 'Licht an (Uhrzeit-Helfer)', 'datetime') }}
   {{ entity_field('light_off', 'Licht aus (Uhrzeit-Helfer)', 'datetime') }}
 
-  <h2 id="spitznamen">Spitznamen</h2>
-  <label class="check"><input type="checkbox" name="nicknames" {{ 'checked' if cfg.nicknames }}> Pflanzen Spitznamen geben (zeigt den Namen anstelle der Sorte, die Sorte bleibt daneben)</label>
   <h2 id="phasen-kopplung">Phasen-Kopplung</h2>
   <label class="check"><input type="checkbox" name="phase_link" {{ 'checked' if cfg.phase_link }}> Box-Phase vorschlagen, wenn Pflanzen weiter sind (stellt auf Wunsch die Box um)</label>
   {{ entity_field('phase_script', 'Licht-Skript für Blüte', 'script', 'Skript, das „an“ und „aus“ als Uhrzeit bekommt. Ohne Skript wird nur die Phase umgestellt.') }}
@@ -72,17 +77,13 @@
     <label>bis <input name="vpd_hi_{{ ph }}" inputmode="decimal" size="4" value="{{ (cfg.vpd_bands.get(ph) or ['', ''])[1] }}" placeholder="{{ default_bands[ph][1] }}"></label></div>
   {% endfor %}
 
+  <button class="btn">Speichern</button>
+  </section>
+  <section class="tab-panel" id="tab-geraete" data-tab="geraete">
   <h2 id="ventilator-abluft-wartung">Ventilator, Abluft, Wartung</h2>
   {{ entity_field('fan_mode', 'Ventilator-Modus', 'select', 'Auswahlliste mit Auto, Dauer an, Dauer aus.') }}
   {{ entity_field('exhaust_mode', 'Abluft-Modus', 'select', 'Auswahlliste mit Feuchteschutz, Standard.') }}
   {{ entity_field('maintenance', 'Wartungs-Timer', 'timer') }}
-
-  <h2 id="strom-und-meldungen">Strom und Meldungen</h2>
-  {{ entity_field('price', 'Strompreis (€/kWh)', 'sensor', 'Zahlen-Helfer. Leer: es gilt der Wert aus den Add-on-Optionen.') }}
-  {{ entity_field('energy', 'Energiezähler (kWh, aufsummierend)', 'sensor', 'Leer: es gilt der Wert aus den Add-on-Optionen.') }}
-  <label>Benachrichtigungsdienst
-    <input name="notify" value="{{ cfg.notify }}" placeholder="z. B. notify.mobile_app_telefon">
-    <small class="muted">Leer: es gilt der Wert aus den Add-on-Optionen.</small></label>
 
   <h2 id="geraete">Geräte</h2>
   <p class="muted">Schalter, deren Betriebsstunden und Zustand die App zeigt. Rolle „Licht“ ergänzt die Heatmap. Zeile leeren entfernt das Gerät.</p>
@@ -108,17 +109,58 @@
   </fieldset>
   {% endfor %}
 
-  <h2 id="plaetze">Plätze</h2>
-  <label>Ein Name pro Zeile, 1 bis 8 Plätze. Der erste steht vorne links, dann nach rechts und nach hinten.
-    <textarea name="slots" rows="6">{{ slot_text }}</textarea></label>
-  <p class="muted">Pflanzen auf wegfallenden Plätzen verhindern das Speichern. Erst verschieben oder ausziehen.</p>
+  <button class="btn">Speichern</button>
+  </section>
+  <section class="tab-panel" id="tab-strom" data-tab="strom">
+  <h2 id="strom-und-meldungen">Strom und Meldungen</h2>
+  {{ entity_field('price', 'Strompreis (€/kWh)', 'sensor', 'Zahlen-Helfer. Leer: es gilt der Wert aus den Add-on-Optionen.') }}
+  {{ entity_field('energy', 'Energiezähler (kWh, aufsummierend)', 'sensor', 'Leer: es gilt der Wert aus den Add-on-Optionen.') }}
+  <label>Benachrichtigungsdienst
+    <input name="notify" value="{{ cfg.notify }}" placeholder="z. B. notify.mobile_app_telefon">
+    <small class="muted">Leer: es gilt der Wert aus den Add-on-Optionen.</small></label>
 
   <button class="btn">Speichern</button>
+  </section>
 </form>
+<section class="tab-panel" id="tab-sicherung" data-tab="sicherung">
 <h2 id="sicherung">Sicherung</h2>
 <p class="muted">Eine Kopie von Daten, Einstellungen und Fotos liegt jede Nacht im Ordner <code>/share/growmi</code>.</p>
 <p><a class="btn ghost" href="{{ root }}/export.json">Export als JSON</a> <a class="btn ghost" href="{{ root }}/wiederherstellen">Sicherung wiederherstellen</a></p>
+</section>
 <script>
+  (function () {
+    // tabs: the hash names a tab (#tab-klima) or a section in it (#klima); without script every panel stays visible
+    var panels = [].slice.call(document.querySelectorAll(".tab-panel")), form = document.getElementById("settings");
+    var base = form.getAttribute("action");
+    function mark(id) {
+      document.querySelectorAll(".subnav-sections a").forEach(function (a) {
+        if (a.getAttribute("href") === "#" + id) a.setAttribute("aria-current", "location"); else a.removeAttribute("aria-current");
+      });
+    }
+    function show(key) {
+      panels.forEach(function (p) { p.hidden = p.dataset.tab !== key; });
+      document.querySelectorAll("[data-tab-link]").forEach(function (a) {
+        if (a.dataset.tabLink === key) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current");
+      });
+      document.querySelectorAll(".subnav-sections").forEach(function (g) { g.classList.toggle("open", g.dataset.group === key); });
+      form.setAttribute("action", base + "#tab-" + key);  // the redirect after saving keeps the tab
+    }
+    function route() {
+      var id = decodeURIComponent(location.hash.slice(1)), el = id && document.getElementById(id);
+      var panel = el && (el.classList.contains("tab-panel") ? el : el.closest(".tab-panel"));
+      show(panel ? panel.dataset.tab : panels[0].dataset.tab);
+      if (el && el !== panel) { el.scrollIntoView(); mark(id); } else { window.scrollTo(0, 0); mark((panel || panels[0]).querySelector("h2").id); }
+    }
+    window.addEventListener("hashchange", route);
+    route();
+    // the sidebar marks the section that is at the top of the screen
+    if ("IntersectionObserver" in window) {
+      var io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (e) { if (e.isIntersecting) mark(e.target.id); });
+      }, {rootMargin: "0px 0px -70% 0px"});
+      document.querySelectorAll(".tab-panel h2[id]").forEach(function (h) { io.observe(h); });
+    }
+  })();
   document.querySelectorAll("[data-test]").forEach(function (btn) {
     btn.addEventListener("click", function () {
       var wrap = btn.parentElement, input = wrap.querySelector("[data-entity]"), out = wrap.querySelector("output");

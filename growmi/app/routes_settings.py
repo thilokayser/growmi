@@ -65,7 +65,17 @@ def _page(request: Request, cfg: dict, status=200, error=None, saved=False):
     lists = {name: [i for i in ids if i.split(".")[0] in domains] for name, domains in LISTS.items()}
     slot_text = "\n".join(n or tr("Platz {n}", n=i) for i, n in enumerate(cfg["slots"], 1))
     return render(request, "einstellungen.html", status, cfg=cfg, lists=lists, error=error, saved=saved, slot_text=slot_text,
-                  roles=config.ROLES, spare=range(2), default_bands=heatmap.VPD_TARGET)
+                  roles=config.ROLES, spare=range(2), default_bands=heatmap.VPD_TARGET, groups=groups())
+
+
+def groups() -> list:
+    """Tabs of the settings page: (key, label, [(section id, heading)]); the ids match the <h2> anchors."""
+    return [("allgemein", tr("Allgemein"), [("sprache", tr("Sprache")), ("spitznamen", tr("Spitznamen")), ("plaetze", tr("Plätze"))]),
+            ("klima", tr("Klima und Licht"), [("klima", tr("Klima")), ("box-phase-und-licht", tr("Box-Phase und Licht")),
+                                              ("phasen-kopplung", tr("Phasen-Kopplung")), ("vpd-baender-kpa", tr("VPD-Bänder (kPa)"))]),
+            ("geraete", tr("Geräte"), [("ventilator-abluft-wartung", tr("Ventilator, Abluft, Wartung")), ("geraete", tr("Geräte"))]),
+            ("strom", tr("Strom und Meldungen"), [("strom-und-meldungen", tr("Strom und Meldungen"))]),
+            ("sicherung", tr("Sicherung"), [("sicherung", tr("Sicherung"))])]
 
 
 @router.get("/einstellungen")

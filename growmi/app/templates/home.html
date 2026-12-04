@@ -14,8 +14,9 @@
   {% endif %}
   {% if not due_count and not alert_count %}<span class="muted">Nichts fällig.</span>{% endif %}
 </section>
-{% if undo %}<div class="all-clear" role="status"><strong>{{ undo.sorte }}</strong> <span>Gegossen.</span>
+{% if undo %}<div class="all-clear home-undo" role="status"><strong>{{ undo.sorte }}</strong> <span>Gegossen.</span>
   <form class="inline-form" method="post" action="{{ root }}/eintrag/watering/{{ undo.id }}/loeschen"><input type="hidden" name="back" value="/"><button class="btn ghost">Rückgängig</button></form></div>{% endif %}
+<div class="home-plants">
 <h2 class="card-title section-title" id="home-plants">Pflanzen</h2>
 <div class="quick-pills">
   <a class="pill-btn" href="{{ root }}/giessen"><span class="ico c-rh">{{ icon('droplet') }}</span>Alle gießen</a>
@@ -51,7 +52,9 @@
   <p class="tent-edge">Vorne</p>
 </div>
 <p class="home-photo-link"><a href="{{ root }}/fotos">Fotovergleich</a></p>
+</div>
 {% if live.has.values()|select|list or phase_suggestion %}
+<div class="home-climate">
 <h2 id="home-climate" class="card-title section-title">Klima-Details</h2>
 {% include "_phase_banner.html" %}
 {% if live.has.values()|select|list %}<section class="card hero" aria-label="Aktuelle Werte">
@@ -73,6 +76,7 @@
       <span class="stat-label">VPD{% if live.vpd_status %} · {{ tr('im Ziel') if live.vpd_status == 'ok' else tr('außerhalb') }}{% endif %}</span></div>{% endif %}
   </div>
 </section>{% endif %}
+</div>
 {% endif %}
 <dialog id="water-dialog" class="sheet" aria-labelledby="water-title">
   <h2 id="water-title"></h2>

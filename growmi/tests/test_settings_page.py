@@ -90,3 +90,23 @@ def test_public_quick_page_for_slot_above_four(pub):
     config.save(pub.conn(), {**config.EXAMPLE, "slots": [f"P{i}" for i in range(1, 7)]})
     assert pub.client.get("/s/secret123/platz/6").status_code in (200, 307)
     assert pub.client.get("/s/secret123/platz/7").status_code == 404
+
+
+def test_settings_are_grouped_in_tabs_of_one_form(web):
+    import re
+    t = web.client.get("/einstellungen").text
+    form = t[t.index('<form method="post"'):t.index("</form>")]
+    for key in ("allgemein", "klima", "geraete", "strom"):  # every tab that has fields lives in the one form, so saving keeps all values
+        assert f'id="tab-{key}" data-tab="{key}"' in form, key
+    assert 'id="tab-sicherung"' in t and 'id="tab-sicherung"' not in form
+    assert form.count('<button class="btn">Speichern</button>') == 4
+    assert 'href="#tab-klima" data-tab-link="klima"' in t and 'class="tabs"' in t
+    sub = re.search(r'<nav class="subnav".*?</nav>', t, re.S).group(0)
+    for anchor in ("sprache", "plaetze", "vpd-baender-kpa", "geraete"):  # section links still point at existing headings
+        assert f'href="#{anchor}"' in sub and f'<h2 id="{anchor}">' in t, anchor
+
+
+def test_sidebar_can_be_collapsed(web):
+    t = web.client.get("/").text
+    assert "data-nav-toggle" in t and 'aria-expanded="true"' in t and 'localStorage.getItem("growmi-nav")' in t
+    assert 'class="appbar-tools"' in t and 'data-page="start"' in t

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.30.2
+- Desktop: the sidebar is back. A missing bracket in the stylesheet of 0.30.1 made every rule after the jar labels print-only, so the menu became a wide top bar and the settings sections were spread across it.
+- Desktop sidebar: the display-mode and kiosk buttons sit next to the Growmi logo, so a long section list no longer pushes them out of view.
+
 ## 0.30.1
 - Pot QR labels open in a separate print tab, so Home Assistant itself is not printed.
 

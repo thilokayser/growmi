@@ -136,6 +136,18 @@ def themes():
     return {"dark": dark, "light": light}
 
 
+def test_css_blocks_are_closed():
+    """A missing } turns every later rule into a print-only or media-only rule (0.30.1 lost the desktop sidebar)."""
+    depth = 0
+    for n, line in enumerate(CSS.read_text(encoding="utf-8").splitlines(), 1):
+        line = re.sub(r"/\*.*?\*/", "", line)
+        if line[:1] not in ("", " ", "}"):  # top-level rules start in column 0, nested ones are indented
+            assert depth == 0, f"line {n} starts a top-level rule inside an open block"
+        depth += line.count("{") - line.count("}")
+        assert depth >= 0, f"line {n} closes more than it opened"
+    assert depth == 0
+
+
 def test_css_hex_colors_live_only_in_token_blocks():
     css = CSS.read_text()
     assert len(re.findall(r"#[0-9a-fA-F]{6}\b", css)) == len(re.findall(r"--[\w-]+:\s*#[0-9a-fA-F]{6}\b", css))

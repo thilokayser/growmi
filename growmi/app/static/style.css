@@ -322,6 +322,7 @@ table + form, table + details, table + .actions { margin-top: 1rem; }
   .jar-sheet { margin: 0; gap: 0; }
   .jar-label { box-shadow: none; border-radius: 0; outline: .1mm dashed #bbb; }
   .jar-rolle .jar-label { outline: none; break-after: page; }
+}
 .qr-print { padding: 0; background: white; color: black; }
 .qr-print .qr-sheet { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
 .qr-print .qr-label { padding: .5rem; border-color: currentColor; background: white; }
@@ -438,13 +439,16 @@ output { font-size: .9rem; }
 /* desktop: the app bar becomes a sidebar, settings sections are listed under it */
 .subnav { display: none; }
 @media (min-width: 60rem) {
-  .appbar { position: fixed; top: 0; bottom: 0; left: 0; width: 15rem; z-index: 10; flex-direction: column;
-    align-items: stretch; justify-content: flex-start; gap: .8rem; padding: 1.2rem .9rem; overflow-y: auto;
+  /* brand and the two icon buttons share the first row, so a long section list never pushes them out of view */
+  .appbar { position: fixed; top: 0; bottom: 0; left: 0; width: 15rem; z-index: 10; flex-flow: row wrap;
+    align-items: center; align-content: flex-start; justify-content: flex-start; gap: .8rem .35rem; padding: 1.2rem .9rem; overflow-y: auto;
     background: color-mix(in srgb, var(--bg-alt) 70%, transparent); border-right: 1px solid var(--hairline); }
-  .appbar .brand { padding-left: .4rem; }
+  .appbar .brand { flex: 1; min-width: 0; padding-left: .4rem; }
+  .appbar > .icon-btn { width: 2.4rem; height: 2.4rem; }
+  .appbar > nav { flex-basis: 100%; order: 1; }
+  .appbar > .subnav { order: 2; }
   nav { flex-direction: column; gap: .15rem; }
   nav a { min-height: 2.75rem; }
-  .appbar > .icon-btn, .appbar > .theme-btn { align-self: flex-start; }
   .subnav { display: flex; flex-direction: column; gap: .1rem; padding-top: .8rem; border-top: 1px solid var(--hairline); }
   .subnav a { padding: .35rem .9rem; border-radius: .6rem; color: var(--muted); text-decoration: none; font-size: .92rem; }
   .subnav a:hover { color: var(--text); background: var(--surface); }

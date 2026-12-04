@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.32.1
+- Stammdaten, recipes per box phase: each field now reads "Dünger <name> · <breeder>, ml pro Liter", with a short explanation above. Before, a fertilizer named like a phase ("Phase 2 Blüte") looked like a phase label under every recipe.
+
 ## 0.32.0
 - Section links on every longer page (Cockpit, Stammdaten, Auswertung, plant page …): in the desktop sidebar, with the section on screen marked, and as a swipeable jump row under the title on phones and with a collapsed sidebar.
 - Cockpit: climate tiles across the top, then two independent columns from 80 rem (alarms, due today, devices | maintenance, last 24 hours, events), so no more gaps next to tall sections. Phones keep one column in the same order. Alarm and "nothing due" boxes use the full width.

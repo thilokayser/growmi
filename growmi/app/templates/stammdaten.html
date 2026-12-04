@@ -63,12 +63,14 @@
 </form>
 
 <h2>Rezepte pro Box-Phase</h2>
+<p class="muted">Jedes Rezept listet alle angelegten Dünger. Trag ein, wie viel ml pro Liter Gießwasser du in dieser Phase gibst. Leer heißt: in dieser Phase nicht verwendet.</p>
 {% for ph in phases %}
 <form method="post" action="{{ root }}/stammdaten/rezept/{{ ph }}">
   <h3>{{ tr(ph) }}</h3>
   {% for f in fert %}
-  <label>{{ f.produkt }} (ml pro Liter) <input name="ml_{{ f.id }}" inputmode="decimal" value="{{ recipes[ph].get(f.id, '') }}"></label>
+  <label>Dünger {{ f.produkt }}{% if f.hersteller %} · {{ f.hersteller }}{% endif %}, ml pro Liter <input name="ml_{{ f.id }}" inputmode="decimal" value="{{ recipes[ph].get(f.id, '') }}"></label>
   {% endfor %}
+  {% if not fert %}<p class="muted">Noch kein Dünger angelegt.</p>{% endif %}
   <button class="btn">Rezept {{ tr(ph) }} speichern</button>
 </form>
 {% endfor %}

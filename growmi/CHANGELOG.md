@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.34.0
+- Grow runs (Auswertung → Grow-Durchgänge): plants that stood in the tent at the same time form a run, with duration, power, fertilizer, water, total cost, yield, €/g and climate (also humidity at night). Cost per plant splits each day's power between the plants in the tent that day, so a tent that is never empty still gets a price per plant.
+- Watering suggestion per plant from its own history (median amount, usual interval, next date) on the watering and quick pages; the amount fields are prefilled with it. Tent cards say when a plant drinks less or more than usual, and the cockpit warns when an active plant drinks less.
+- Fertilizer stock: a fertilizer without a stock count asks for it right in the list. The reorder warning comes a week before the bottle is empty (not only below 2 waterings) and also shows in the cockpit.
+- Home screen: web manifest and icons, so Growmi (and the quick pages on the LAN port) can be added to a phone's home screen and start like an app.
+- Backups: the nightly copy is made once a day also when the add-on restarts, and the newest copy of each of the last 14 days is kept (before, a few restarts pushed out the older days).
+- Fix: a harvest entered with a date before the last phase change no longer shows the plant as growing.
+- tools/deploy.ps1: copies the add-on over Samba and, with the SSH add-on, installs the update right away.
+
 ## 0.33.0
 - Watering: each plant gets the recipe of its own phase. "Alle gießen" offers and preselects "Je Pflanze das Rezept ihrer Phase" (the resolved recipe stands in brackets after each plant), the drop button, quick page and plant watering page preselect the plant's phase. A plant in growth in a flowering box no longer gets bloom feed; drying or harvested plants get water only.
 - Harvest data: 10 days after a plant is taken out a task asks for dry weight, rating and drying days; it disappears as soon as the dry weight is in. The analysis names harvested plants without dry weight. Tasks in the cockpit link to their plant.

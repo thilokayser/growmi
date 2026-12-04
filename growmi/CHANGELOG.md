@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.32.2
+- Photos open in a lightbox instead of the bare JPEG: arrows, arrow keys or a swipe step through the photos of the page, Escape or a click beside the photo closes it. Ctrl/Cmd-click still opens the file.
+- Fix: plant pages and other pages without their own tab were laid out like the tent page on wide screens (headings and their content in different columns) and had no section links.
+
 ## 0.32.1
 - Stammdaten, recipes per box phase: each field now reads "Dünger <name> · <breeder>, ml pro Liter", with a short explanation above. Before, a fertilizer named like a phase ("Phase 2 Blüte") looked like a phase label under every recipe.
 

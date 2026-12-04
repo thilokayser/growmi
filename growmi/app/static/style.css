@@ -490,6 +490,20 @@ output { font-size: .9rem; }
 .tab-panel > h2:first-child { margin-top: .4rem; }
 @media (min-width: 60rem) { html:not([data-nav="collapsed"]) .tabs { display: none; } }  /* the sidebar lists the tabs */
 
+/* photo lightbox: the dialog covers the screen, a click on the dark area closes it */
+.lightbox { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 3.5rem 1rem 2.5rem; border: 0;
+  background: transparent; color: var(--text); box-sizing: border-box; }
+.lightbox[open] { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .6rem; }
+.lightbox::backdrop { background: color-mix(in srgb, black 88%, transparent); }
+.lightbox img { display: block; max-width: 100%; max-height: calc(100dvh - 7rem); object-fit: contain; border-radius: .6rem; }
+.lightbox-caption { margin: 0; color: var(--muted); font-size: .9rem; text-align: center; }
+.lightbox .icon-btn { position: fixed; width: 3rem; height: 3rem; font-size: 1.8rem; line-height: 1;
+  background: color-mix(in srgb, var(--card) 80%, transparent); }
+.lightbox-close { top: .8rem; right: .8rem; }
+.lightbox-prev { left: .8rem; top: 50%; transform: translateY(-50%); }
+.lightbox-next { right: .8rem; top: 50%; transform: translateY(-50%); }
+.lightbox.single .lightbox-prev, .lightbox.single .lightbox-next { display: none; }
+
 /* section jump row on phones and tablets (the desktop sidebar lists the same links) */
 h2[id] { scroll-margin-top: 4.5rem; }
 .jump { display: flex; flex-direction: row; gap: .4rem; overflow-x: auto; margin: -.4rem 0 1rem; padding-bottom: .2rem; scrollbar-width: none; }
@@ -507,15 +521,15 @@ p.all-clear, p.error { max-width: none; }
 
 /* wide screens: data pages use the room, forms keep a readable width */
 @media (min-width: 90rem) {
-  body:is([data-page="start"], [data-page="cockpit"], [data-page="auswertung"], [data-page="verlauf"]) main { max-width: 80rem; }
-  body[data-page="start"] main { display: grid; grid-template-columns: minmax(0, 1fr) 24rem; column-gap: 2rem; align-items: start;
+  body:is([data-page="home"], [data-page="cockpit"], [data-page="auswertung"], [data-page="verlauf"]) main { max-width: 80rem; }
+  body[data-page="home"] main { display: grid; grid-template-columns: minmax(0, 1fr) 24rem; column-gap: 2rem; align-items: start;
     grid-template-areas: "title title" "plants today" "plants undo" "plants climate" "plants ."; grid-template-rows: auto auto auto auto 1fr; }
-  body[data-page="start"] main > h1 { grid-area: title; }
-  body[data-page="start"] .home-today { grid-area: today; }
-  body[data-page="start"] .home-undo { grid-area: undo; }
-  body[data-page="start"] .home-plants { grid-area: plants; }
-  body[data-page="start"] .home-climate { grid-area: climate; }
-  body[data-page="start"] .home-climate > h2:first-child { margin-top: 1rem; }
+  body[data-page="home"] main > h1 { grid-area: title; }
+  body[data-page="home"] .home-today { grid-area: today; }
+  body[data-page="home"] .home-undo { grid-area: undo; }
+  body[data-page="home"] .home-plants { grid-area: plants; }
+  body[data-page="home"] .home-climate { grid-area: climate; }
+  body[data-page="home"] .home-climate > h2:first-child { margin-top: 1rem; }
 }
 
 /* Auswertung: filter links, postcards, photo upload */

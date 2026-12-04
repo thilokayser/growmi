@@ -109,7 +109,7 @@ def test_settings_are_grouped_in_tabs_of_one_form(web):
 def test_sidebar_can_be_collapsed(web):
     t = web.client.get("/").text
     assert "data-nav-toggle" in t and 'aria-expanded="true"' in t and 'localStorage.getItem("growmi-nav")' in t
-    assert 'class="appbar-tools"' in t and 'data-page="start"' in t
+    assert 'class="appbar-tools"' in t and 'data-page="home"' in t
 
 
 def test_cockpit_columns_keep_the_phone_order(web):
@@ -121,4 +121,17 @@ def test_cockpit_columns_keep_the_phone_order(web):
 
 def test_pages_build_their_section_links(web):
     t = web.client.get("/stammdaten").text
-    assert 'side.className = "subnav"; jump.className = "jump";' in t and 'dataset.page === "start"' in t
+    assert 'side.className = "subnav"; jump.className = "jump";' in t and 'dataset.page === "home"' in t
+
+
+def test_photo_links_open_in_a_lightbox(web):
+    t = web.client.get("/").text
+    assert '<dialog class="lightbox" id="lightbox"' in t and "box.showModal()" in t
+    assert 'aria-label="Vorheriges Foto"' in t and "(?!t_)" in t  # full-size links only, not the thumbnails
+
+
+def test_plant_page_is_not_laid_out_like_the_tent_page(web):
+    from tests.test_routes_home import seed_plant
+    pid = seed_plant(web, 1)
+    assert 'data-page="start"' in web.client.get(f"/pflanze/{pid}").text  # its tab is still Zelt ...
+    assert 'data-page="home"' in web.client.get("/").text  # ... but only the tent page gets the tent layout

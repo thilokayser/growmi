@@ -8,7 +8,7 @@
   {% include "_theme_head.html" %}
   <link rel="stylesheet" href="{{ root }}/static/style.css?v={{ css_v }}">
 </head>
-<body data-page="{{ active }}">
+<body data-page="{% block page %}{{ active }}{% endblock %}">
   {% from "icons.html" import icon %}
   <a class="skip" href="#main">Zum Inhalt springen</a>
   <header class="appbar">
@@ -35,6 +35,60 @@
     </div>
   </header>
   <main id="main">{% block content %}{% endblock %}</main>
+  <dialog class="lightbox" id="lightbox" aria-label="Foto">
+    <img alt="">
+    <p class="lightbox-caption"></p>
+    <button type="button" class="icon-btn lightbox-close" data-lb="close" aria-label="Schließen">×</button>
+    <button type="button" class="icon-btn lightbox-prev" data-lb="prev" aria-label="Vorheriges Foto">‹</button>
+    <button type="button" class="icon-btn lightbox-next" data-lb="next" aria-label="Nächstes Foto">›</button>
+  </dialog>
+  <script>
+    (function () {
+      // photo links (…/fotos/<name>) open in an overlay instead of the bare JPEG; arrows and swipes step through the page's photos
+      var box = document.getElementById("lightbox");
+      if (!box.showModal) return;  // old browser: the link opens the file as before
+      var img = box.querySelector("img"), cap = box.querySelector(".lightbox-caption"), list = [], i = 0;
+      function photos() {
+        return [].filter.call(document.querySelectorAll("main a[href]"), function (a) {
+          return /\/fotos\/(?!t_)[^/]+$/.test(a.getAttribute("href")) && a.querySelector("img");
+        });
+      }
+      function show(n) {
+        i = (n + list.length) % list.length;
+        var a = list[i], t = a.querySelector("img");
+        img.src = a.href; img.alt = t.alt || "";
+        cap.textContent = t.alt || "";
+        box.classList.toggle("single", list.length < 2);
+      }
+      document.addEventListener("click", function (e) {
+        var a = e.target.closest && e.target.closest("main a[href]");
+        if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
+        list = photos();
+        var n = list.indexOf(a);
+        if (n < 0) return;
+        e.preventDefault();
+        show(n);
+        box.showModal();
+      });
+      box.addEventListener("click", function (e) {
+        var act = e.target.closest("[data-lb]");
+        if (act) { act.dataset.lb === "close" ? box.close() : show(i + (act.dataset.lb === "next" ? 1 : -1)); return; }
+        if (e.target === box) box.close();  // click on the dark backdrop
+      });
+      box.addEventListener("keydown", function (e) {
+        if (e.key === "ArrowRight") show(i + 1);
+        if (e.key === "ArrowLeft") show(i - 1);
+      });
+      var x0 = null;
+      box.addEventListener("touchstart", function (e) { x0 = e.touches[0].clientX; }, {passive: true});
+      box.addEventListener("touchend", function (e) {
+        if (x0 === null) return;
+        var dx = e.changedTouches[0].clientX - x0; x0 = null;
+        if (Math.abs(dx) > 50 && list.length > 1) show(i + (dx < 0 ? 1 : -1));
+      });
+      box.addEventListener("close", function () { img.removeAttribute("src"); });
+    })();
+  </script>
   <script>
     (function () {
       var b = document.querySelector("[data-theme-toggle]");
@@ -57,7 +111,7 @@
     })();
     {% if not public %}(function () {
       // section links from the page's own <h2>s (settings brings its own): in the sidebar on desktop, as a jump row on phones
-      if (document.querySelector(".subnav") || document.body.dataset.page === "start") return;  // the tent page is short
+      if (document.querySelector(".subnav") || document.body.dataset.page === "home") return;  // the tent page is short
       var hs = [].filter.call(document.querySelectorAll("main h2"), function (h) {
         return h.textContent.trim() && !h.classList.contains("visually-hidden") && !h.closest("dialog, .postcard");
       });

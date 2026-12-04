@@ -2,12 +2,18 @@ from dataclasses import replace
 
 from fastapi import APIRouter, Depends, Request
 
-from . import calc, climate, plants
+from . import calc, climate, plants, runs
 from .settings import strompreis
 from .web import get_conn, render
 
 router = APIRouter()
 RATINGS = (("bew_geschmack", "Geschmack"), ("bew_wirkung", "Wirkung"), ("bew_aufwand", "Aufwand"))
+
+
+@router.get("/auswertung/durchgaenge")
+def durchgaenge(request: Request, conn=Depends(get_conn)):
+    price = strompreis(request.app.state.ha, request.app.state.options)
+    return render(request, "durchgaenge.html", runs=runs.runs(conn, price), price=price)
 
 
 @router.get("/auswertung")

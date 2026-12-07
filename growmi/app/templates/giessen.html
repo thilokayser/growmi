@@ -2,7 +2,8 @@
 {% from "icons.html" import icon %}
 {% macro plant_row(p, suffix, on) %}
   <div class="plant-water" data-plant="{{ p.id }}">
-    <label class="check"><input type="checkbox" name="sel_{{ p.id }}" {{ 'checked' if on }}> <span>{{ slot_label(p.slot) }} · {{ p.sorte }}{{ ' ' ~ suffix if suffix }} <small class="muted">({{ tr('Wochenplan') if plant_rezept[p.id] == 'plan' else (tr('Nur Wasser') if plant_rezept[p.id] == 'wasser' else tr(plant_rezept[p.id])) }})</small>{% if p.id in done %} <small class="muted">(heute schon gegossen)</small>{% endif %}</span></label>
+    {% set plan = plant_plans.get(p.id) %}
+    <label class="check"><input type="checkbox" name="sel_{{ p.id }}" {{ 'checked' if on }}> <span>{{ slot_label(p.slot) }} · {{ p.sorte }}{{ ' ' ~ suffix if suffix }} <small class="muted">{% if plan %}(Wochenplan {{ tr(plan.phase) }} W{{ plan.week }}){% else %}({{ tr('Nur Wasser') if plant_rezept[p.id] == 'wasser' else tr(plant_rezept[p.id]) }}){% endif %}</small>{% if p.id in done %} <small class="muted">(heute schon gegossen)</small>{% endif %}</span></label>
     <details><summary>Eigene Menge</summary>
       <label>Liter <input name="liters_{{ p.id }}" inputmode="decimal" placeholder="{{ last.get(p.id, 'L') }}" value="{{ typed.get(p.id, '') }}"></label>
       {% for f in ferts %}

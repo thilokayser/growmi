@@ -2,7 +2,7 @@ from dataclasses import replace
 
 from fastapi import APIRouter, Depends, Request
 
-from . import calc, climate, plants, runs
+from . import calc, climate, durations, plants, runs
 from .settings import strompreis
 from .web import get_conn, render
 
@@ -49,4 +49,4 @@ def auswertung(request: Request, conn=Depends(get_conn)):
                                    " ORDER BY ausgezogen_am DESC").fetchall()
     return render(request, "auswertung.html", missing_harvest=missing_harvest, groups=groups, cards=cards, status=status, view=view, back_url=back_url,
                   now=plants.now_ts(), maxima=maxima, info=info, avgs=avgs, last_photo=last_photo,
-                  klima=climate.phase_stats(conn), price=price, ranking=calc.ranking(conn, price))
+                  klima=climate.phase_stats(conn), durations=durations.by_strain(conn), price=price, ranking=calc.ranking(conn, price))

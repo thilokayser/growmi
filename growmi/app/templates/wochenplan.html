@@ -3,24 +3,31 @@
 {% block content %}
 <h1>Düngeplan nach Woche</h1>
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
-<p class="muted">Pro Woche der Box-Phase die ml pro Liter je Dünger, oder „Nur Wasser“ (z. B. Spülen). Wochen ohne Eintrag nutzen das normale Rezept der Phase. Die Woche zählt ab dem letzten Wechsel der Box-Phase.</p>
+<p class="muted">Pro Woche der Phase die ml pro Liter je Dünger, oder „Nur Wasser“ (z. B. Spülen). Wochen ohne Eintrag nutzen das normale Rezept der Phase. Die Woche zählt ab dem letzten Wechsel der Box-Phase, bei Autoflowern ab dem Beginn ihrer eigenen Phase.</p>
+<p class="muted">Autoflower blühen kürzer: Hat eine Phase einen eigenen Autoflower-Plan, bekommen Autoflower nur diesen, sonst den Plan für alle.</p>
 <form method="get" action="{{ root }}/stammdaten/wochenplan" class="range">
   <label class="visually-hidden" for="phase">Phase</label>
   <select id="phase" name="phase">{% for ph in phases %}<option value="{{ ph }}" {{ 'selected' if ph == phase }}>{{ tr(ph) }}</option>{% endfor %}</select>
-  <button class="btn ghost">Phase wählen</button>
+  <label class="visually-hidden" for="typ">Plan für</label>
+  <select id="typ" name="typ"><option value="" {{ 'selected' if not typ }}>Alle Pflanzen</option><option value="auto" {{ 'selected' if typ == 'auto' }}>Nur Autoflower</option></select>
+  <button class="btn ghost">Plan wählen</button>
 </form>
 <form method="post" action="{{ root }}/stammdaten/wochenplan/{{ phase }}">
+  <input type="hidden" name="typ" value="{{ typ }}">
   <div class="sorte-group"><table class="num">
-    <thead><tr><th scope="col">Woche</th>{% for f in fert %}<th scope="col">{{ f.produkt }} ml/L</th>{% endfor %}<th scope="col">Nur Wasser</th></tr></thead>
+    <thead><tr><th scope="col">Woche</th>{% for f in fert %}<th scope="col">{{ f.produkt }} ml/L</th>{% endfor %}<th scope="col">Nur Wasser</th><th scope="col">Jetzt in dieser Woche</th></tr></thead>
     <tbody>
     {% for w in weeks %}
     {% set p = plan[w] %}
     <tr class="plant"><th scope="row" data-label="Woche">Woche {{ w }}</th>
       {% for f in fert %}<td data-label="{{ f.produkt }}"><input name="ml_{{ w }}_{{ f.id }}" inputmode="decimal" aria-label="{{ f.produkt }} ml pro Liter in Woche {{ w }}" value="{% if p %}{% for i in p[0] if i.fertilizer_id == f.id %}{{ '%g' % i.ml_per_l }}{% endfor %}{% endif %}"></td>{% endfor %}
-      <td data-label="Nur Wasser"><input type="checkbox" name="wasser_{{ w }}" aria-label="Woche {{ w }} nur Wasser" {{ 'checked' if p and p[1] }}></td></tr>
+      <td data-label="Nur Wasser"><input type="checkbox" name="wasser_{{ w }}" aria-label="Woche {{ w }} nur Wasser" {{ 'checked' if p and p[1] }}></td>
+      <td data-label="Jetzt">{% for x in now_in.get(w, []) %}<a href="{{ root }}/pflanze/{{ x.id }}">{{ x.sorte }}</a>{{ ', ' if not loop.last }}{% endfor %}</td></tr>
     {% endfor %}
     </tbody>
   </table></div>
+  {% set later = now_in.items()|selectattr(0, 'gt', weeks|last)|list %}
+  {% if later %}<p class="muted">Nach Woche {{ weeks|last }}: {% for w, ps in later %}{% for x in ps %}{{ x.sorte }} (Woche {{ w }}){{ ', ' if not loop.last }}{% endfor %}{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
   <button class="btn">Plan speichern</button>
 </form>
 {% endblock %}

@@ -27,7 +27,8 @@
   document.querySelectorAll("form.water-one").forEach(function (form) {
     var out = form.querySelector(".water-preview");
     function show() {
-      var l = parseFloat(form.elements.liters.value.replace(",", ".")), m = mix[form.elements.rezept.value] || {};
+      var l = parseFloat(form.elements.liters.value.replace(",", ".")), rezept = form.elements.rezept.value;
+      var m = rezept === "plan" && form.dataset.planMix ? JSON.parse(form.dataset.planMix) : mix[rezept] || {};
       out.textContent = l > 0 ? Object.keys(m).map(function (f) {
         return names[f] + " " + (Math.round(m[f] * l * 10) / 10) + " ml"; }).join(" · ") : "";
     }

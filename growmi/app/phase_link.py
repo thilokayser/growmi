@@ -24,8 +24,21 @@ def suggestion(conn, ha, today: date) -> dict | None:
             ahead.append((ORDER.index(phase), p["sorte"]))
     if not ahead:
         return {"align": True, "target": box, "box": box, "names": behind, "auto_present": auto_present} if behind else None
-    return {"target": ORDER[max(i for i, _ in ahead)], "box": box, "names": [n for _, n in ahead],
-            "auto_present": auto_present}
+    target = ORDER[max(i for i, _ in ahead)]
+    return {"target": target, "box": box, "names": [n for _, n in ahead], "auto_present": auto_present,
+            "auto_light": auto_light(conn, today) if auto_present and target == "Blüte" else None}
+
+
+def auto_light(conn, today: date) -> dict:
+    """What 12/12 costs the autoflowers in the tent: light hours lost per day (against the last recorded day,
+    else 18 h), and when the last of them should be ready (harvest forecast) as the date worth waiting for."""
+    from . import planner  # late import: planner pulls in the strain statistics, only needed for this hint
+    row = conn.execute("SELECT light_h FROM climate_day WHERE light_h IS NOT NULL ORDER BY day DESC LIMIT 1").fetchone()
+    hours = row[0] if row and row[0] > 12 else 18.0
+    ready = [r["harvest"] for r in planner.forecast(conn, today) if r["plant"] is not None and r["harvest"] and tasks.is_auto(r["plant"])]
+    until = max(ready) if ready else None
+    return {"hours": round(hours, 1), "lost": round(hours - 12, 1), "lost_pct": round((hours - 12) / hours * 100),
+            "until": until, "days": (until - today).days if until else None}
 
 
 def snooze(conn, today: date) -> None:

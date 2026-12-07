@@ -5,6 +5,18 @@
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 <h1>{{ nick(p) }} <span class="chip ph-{{ current }}">{{ tr(current) }}</span>{% if p.typ %} <span class="chip chip-typ">{{ p.typ|typ }}</span>{% endif %}</h1>
 {% include "_phase_banner.html" %}
+{% if not p.typ %}
+<aside class="banner">
+  {% if auto %}<p>Typ fehlt. Der Sortenname enthält »auto«, daher wird die Pflanze als Autoflower behandelt.</p>
+  {% else %}<p>Typ fehlt. Die Pflanze wird als photoperiodisch behandelt.</p>{% endif %}
+  <form class="inline-form" method="post" action="{{ root }}/pflanze/{{ p.id }}/typ">
+    <div class="actions">
+      <button class="btn" name="typ" value="auto">Autoflower</button>
+      <button class="btn" name="typ" value="photo">Photoperiodisch</button>
+    </div>
+  </form>
+</aside>
+{% endif %}
 <p class="muted">{{ p.hersteller }} · Platz {{ p.slot }} · Keimdatum {{ p.keimdatum|dt }} · Topf {{ p.topf or '–' }}
   {% if p.ausgezogen_am %}· ausgezogen {{ p.ausgezogen_am|dt }}{% endif %}</p>
 {% if p.notiz %}<p>{{ p.notiz }}</p>{% endif %}
@@ -36,7 +48,12 @@
 <ul class="tasks">
   {% for t in plant_tasks %}
   <li><span>{{ tr(t.title) }}<br><small class="muted num">fällig {{ t.due|dt }}</small></span>
-    <form class="inline-form" method="post" action="{{ root }}/aufgabe/{{ t.id }}/erledigt"><input type="hidden" name="back" value="/pflanze/{{ p.id }}"><button class="icon-btn" aria-label="Aufgabe erledigt">{{ icon('check') }}</button></form></li>
+    <span class="row-actions">
+      {% if t.key in ('auto_bluete', 'auto_bluete_spaet') %}
+      <form class="inline-form" method="post" action="{{ root }}/aufgabe/{{ t.id }}/bluete"><input type="hidden" name="back" value="/pflanze/{{ p.id }}"><button class="btn">Auf Blüte setzen</button></form>
+      {% endif %}
+      <form class="inline-form" method="post" action="{{ root }}/aufgabe/{{ t.id }}/erledigt"><input type="hidden" name="back" value="/pflanze/{{ p.id }}"><button class="icon-btn" aria-label="Aufgabe erledigt">{{ icon('check') }}</button></form>
+    </span></li>
   {% endfor %}
 </ul>
 {% else %}<p class="muted">Keine offenen Aufgaben. Vorschläge erscheinen automatisch, sobald sie fällig werden.</p>{% endif %}
@@ -54,6 +71,36 @@
   <td><form class="inline-form" method="post" action="{{ root }}/pflanze/{{ p.id }}/phase/{{ ph.id }}/loeschen" onsubmit='return confirm({{ tr("Wirklich löschen?")|tojson }})'><button class="icon-btn danger-icon" aria-label="Phase löschen">{{ icon('trash') }}</button></form></td></tr>
 {% endfor %}
 </table>
+{% macro num(v, fmt='%.1f', unit='') %}{{ (fmt % v) ~ unit if v is not none else '–' }}{% endmacro %}
+{% if phase_stats %}
+<details><summary>Klima, Licht und Kosten je Phase</summary>
+<p class="muted">Klima und Licht der Box in der Zeit, in der diese Pflanze in der Phase war. Strom geteilt durch die Pflanzen, die am jeweiligen Tag im Zelt standen.</p>
+<div class="sorte-group"><table class="num">
+  <thead><tr><th scope="col">Phase</th><th scope="col">Tage</th><th scope="col">Temp. °C</th><th scope="col">rF %</th><th scope="col">VPD kPa</th><th scope="col">VPD im Ziel</th><th scope="col">Licht h/Tag</th><th scope="col">Wasser L</th><th scope="col">Dünger ml</th><th scope="col">Strom kWh</th><th scope="col">Kosten €</th></tr></thead>
+  <tbody>{% for s in phase_stats %}
+  <tr class="plant"><th scope="row" data-label="Phase"><span class="chip ph-{{ s.phase }}">{{ tr(s.phase) }}</span> <small class="muted">{{ s.start.isoformat()|dt }}</small></th>
+    <td data-label="Tage">{{ s.days }}</td><td data-label="Temp. °C">{{ num(s.t) }}</td><td data-label="rF %">{{ num(s.rh, '%.0f') }}</td>
+    <td data-label="VPD kPa">{{ num(s.vpd, '%.2f') }}</td><td data-label="VPD im Ziel">{{ num(s.ok, '%.0f', ' %') }}</td>
+    <td data-label="Licht h/Tag">{{ num(s.light) }}</td><td data-label="Wasser L">{{ num(s.water_l) }}</td><td data-label="Dünger ml">{{ num(s.fert_ml, '%.0f') }}</td>
+    <td data-label="Strom kWh">{{ num(s.kwh) }}</td><td data-label="Kosten €">{{ num(s.cost_eur, '%.2f') }}</td></tr>
+  {% endfor %}</tbody>
+</table></div>
+</details>
+{% endif %}
+{% if feeding %}
+<details><summary>Düngung gegen Plan</summary>
+<p class="muted">Gegebene ml pro Liter je Gießen neben dem, was der heutige Plan für diesen Tag vorsieht: Wochenplan (Autoflower ab ihrer eigenen Phase) oder Rezept der Phase. Mehr als 20 % daneben ist markiert.</p>
+<div class="sorte-group"><table class="num">
+  <thead><tr><th scope="col">Datum</th><th scope="col">Phase</th><th scope="col">Gegeben</th><th scope="col">Plan</th></tr></thead>
+  <tbody>{% for f in feeding %}
+  <tr class="plant"><th scope="row" data-label="Datum">{{ f.ts|dt }}</th>
+    <td data-label="Phase">{{ tr(f.phase) if f.phase else '–' }}{% if f.week %} W{{ f.week }}{% endif %}</td>
+    <td data-label="Gegeben">{% for n, v in f.given|dictsort %}<span class="{{ 'off-plan' if n in f.off }}">{{ n }} {{ '%.1f' % v }}</span>{{ ' · ' if not loop.last }}{% else %}Nur Wasser{% endfor %}</td>
+    <td data-label="Plan">{% for n, v in f['items']|dictsort %}{{ n }} {{ '%.1f' % v }}{{ ' · ' if not loop.last }}{% else %}Nur Wasser{% endfor %}{% if f.off %} <span class="chip chip-typ">abweichend</span>{% endif %}</td></tr>
+  {% endfor %}</tbody>
+</table></div>
+</details>
+{% endif %}
 {% if not p.ausgezogen_am %}
 <form method="post" action="{{ root }}/pflanze/{{ p.id }}/phase">
   <label>Neue Phase <select name="phase">{% for ph in all_phases %}<option value="{{ ph }}">{{ tr(ph) }}</option>{% endfor %}</select></label>

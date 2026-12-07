@@ -241,3 +241,31 @@ def test_giessen_form_offers_finished_plants_for_backdated_waterings(web):
     assert "Alte Sorte" in t and "ausgezogen" in t
     r = post_giessen(web, ts="2026-10-05T10:00", plant_ids=[old])
     assert r.status_code == 303 and count(web, "watering") == 1
+
+
+def test_watering_displays_the_autoflowers_own_plan_week(web):
+    today = date.today()
+    start = (today - timedelta(days=14)).isoformat() + "T08:00"
+    bloom = (today - timedelta(days=2)).isoformat() + "T08:00"
+    c = web.conn()
+    c.execute("INSERT INTO box_phase_change(ts, phase) VALUES (?, 'Blüte')", (start,))
+    c.commit()
+    auto = plants.add_plant(c, sorte="Alpha", hersteller="", keimdatum=start[:10], slot=1,
+                            phase="Wachstum", eingesetzt_am=start, typ="auto")
+    plants.set_phase(c, auto, "Blüte", bloom)
+    photo = plants.add_plant(c, sorte="Beta", hersteller="", keimdatum=start[:10], slot=2,
+                             phase="Blüte", eingesetzt_am=start, typ="photo")
+    f = watering.add_fertilizer(c, "Bloom", "BB")
+    watering.set_week_plan(c, "Blüte", 1, [(f, 1.0)], water_only=False)
+    watering.set_week_plan(c, "Blüte", 3, [(f, 4.0)], water_only=False)
+    c.close()
+
+    page = web.client.get("/giessen").text
+    assert "(Wochenplan Blüte W1)" in page and "(Wochenplan Blüte W3)" in page
+    page = web.client.get("/").text
+    assert '<span class="chip ph-Blüte">Blüte <small>W1</small></span>' in page
+    assert "<small>W3</small>" not in page
+    for pid, week, dose in ((auto, 1, 1.0), (photo, 3, 4.0)):
+        button = page.split(f'href="/pflanze/{pid}/giessen"', 1)[1].split(">", 1)[0]
+        assert f'data-plan-label="Wochenplan Blüte Woche {week}: Bloom {dose:g} ml/L"' in button
+        assert f"""data-plan-mix='{{"{f}": {dose}}}'""" in button

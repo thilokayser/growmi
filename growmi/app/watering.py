@@ -172,28 +172,40 @@ def replace_amounts(conn, wid: int, plant_liters: dict[int, float], plant_ml: di
     conn.commit()
 
 
-def set_week_plan(conn, box_phase: str, week: int, items: list[tuple[int, float]], water_only: bool) -> None:
+PLAN_TYPES = ("", "auto")  # '' = the plan for all plants, 'auto' = own plan for autoflowers (shorter bloom)
+
+
+def set_week_plan(conn, box_phase: str, week: int, items: list[tuple[int, float]], water_only: bool, typ: str = "") -> None:
     if box_phase not in plants.BOX_PHASES:
         raise ValueError(tr("Unbekannte Box-Phase: {phase!r}", phase=box_phase))
+    if typ not in PLAN_TYPES:
+        raise ValueError(tr("Unbekannter Plan-Typ"))
     known = {r[0] for r in conn.execute("SELECT id FROM fertilizer")}
     if any(fid not in known for fid, _ in items):
         raise ValueError(tr("Dünger existiert nicht mehr, bitte Seite neu laden"))
-    conn.execute("DELETE FROM recipe_week WHERE box_phase=? AND week=?", (box_phase, week))
-    conn.execute("DELETE FROM recipe_week_flag WHERE box_phase=? AND week=?", (box_phase, week))
+    conn.execute("DELETE FROM recipe_week WHERE box_phase=? AND week=? AND typ=?", (box_phase, week, typ))
+    conn.execute("DELETE FROM recipe_week_flag WHERE box_phase=? AND week=? AND typ=?", (box_phase, week, typ))
     if items or water_only:
-        conn.execute("INSERT INTO recipe_week_flag(box_phase, week, water_only) VALUES (?,?,?)", (box_phase, week, int(water_only)))
-        conn.executemany("INSERT INTO recipe_week(box_phase, week, fertilizer_id, ml_per_l) VALUES (?,?,?,?)",
-                         [(box_phase, week, fid, ml) for fid, ml in items])
+        conn.execute("INSERT INTO recipe_week_flag(box_phase, week, water_only, typ) VALUES (?,?,?,?)",
+                     (box_phase, week, int(water_only), typ))
+        conn.executemany("INSERT INTO recipe_week(box_phase, week, fertilizer_id, ml_per_l, typ) VALUES (?,?,?,?,?)",
+                         [(box_phase, week, fid, ml, typ) for fid, ml in items])
     conn.commit()
 
 
-def get_week_plan(conn, box_phase: str, week: int):
-    flag = conn.execute("SELECT water_only FROM recipe_week_flag WHERE box_phase=? AND week=?", (box_phase, week)).fetchone()
+def get_week_plan(conn, box_phase: str, week: int, typ: str = ""):
+    flag = conn.execute("SELECT water_only FROM recipe_week_flag WHERE box_phase=? AND week=? AND typ=?",
+                        (box_phase, week, typ)).fetchone()
     if flag is None:
         return None
     rows = conn.execute("SELECT f.id, f.produkt, f.hersteller, r.ml_per_l FROM recipe_week r JOIN fertilizer f"
-                        " ON f.id=r.fertilizer_id WHERE r.box_phase=? AND r.week=? ORDER BY f.produkt", (box_phase, week))
+                        " ON f.id=r.fertilizer_id WHERE r.box_phase=? AND r.week=? AND r.typ=? ORDER BY f.produkt",
+                        (box_phase, week, typ))
     return [RecipeItem(*tuple(r)) for r in rows], bool(flag["water_only"])
+
+
+def has_week_plan(conn, box_phase: str, typ: str) -> bool:
+    return conn.execute("SELECT 1 FROM recipe_week_flag WHERE box_phase=? AND typ=? LIMIT 1", (box_phase, typ)).fetchone() is not None
 
 
 def plant_phase_week(conn, plant_id: int, today) -> tuple[str, int] | None:
@@ -209,24 +221,45 @@ def plant_phase_week(conn, plant_id: int, today) -> tuple[str, int] | None:
     return phase, (today - date.fromisoformat(ab[:10])).days // 7 + 1
 
 
+def plan_position(conn, today, plant_id: int | None = None) -> tuple[str, str, int] | None:
+    """Which week plan applies and where in it: (plan type, phase, week). The box's position, or with an
+    autoflower's id its own; an autoflower uses the autoflower plan once that phase has one."""
+    from . import jobs  # late import: jobs does not import this module, but keep the dependency one-way
+    own = plant_id is not None and plant_phase_week(conn, plant_id, today)
+    if own:
+        return ("auto" if has_week_plan(conn, own[0], "auto") else "", *own)
+    pw = jobs.phase_week(conn, today)
+    return ("", *pw) if pw else None
+
+
 def current_recipe(conn, today, plant_id: int | None = None) -> dict:
     """What the box should get now: this week's plan if there is one, else the recipe of the box phase.
     With an autoflower's id: the same, counted from the plant's own phase."""
-    from . import jobs  # late import: jobs does not import this module, but keep the dependency one-way
-    pw = (plant_id is not None and plant_phase_week(conn, plant_id, today)) or jobs.phase_week(conn, today)
-    if pw is None:
-        return {"source": None, "items": [], "label": "", "phase": None, "week": None}
-    phase, week = pw
-    plan = get_week_plan(conn, phase, week)
+    pos = plan_position(conn, today, plant_id)
+    if pos is None:
+        return {"source": None, "items": [], "label": "", "phase": None, "week": None, "typ": ""}
+    typ, phase, week = pos
+    plan = get_week_plan(conn, phase, week, typ)
     if plan:
         items, water_only = plan
         names = ", ".join(f"{i.produkt} {i.ml_per_l:g} ml/L" for i in items)
-        label = tr("Wochenplan {phase} Woche {week}: ", phase=tr(phase), week=week) + (tr("Nur Wasser") if water_only else names)
+        label = (tr("Wochenplan Autoflower {phase} Woche {week}: ", phase=tr(phase), week=week) if typ else
+                 tr("Wochenplan {phase} Woche {week}: ", phase=tr(phase), week=week)) + (tr("Nur Wasser") if water_only else names)
         return {"source": "plan", "items": [(i.fertilizer_id, i.ml_per_l) for i in items], "label": label,
-                "phase": phase, "week": week}
+                "phase": phase, "week": week, "typ": typ}
     items = get_recipe(conn, phase)
     return {"source": "phase", "items": [(i.fertilizer_id, i.ml_per_l) for i in items], "label": phase,
-            "phase": phase, "week": week}
+            "phase": phase, "week": week, "typ": typ}
+
+
+def plants_in_plan(conn, box_phase: str, typ: str, today) -> dict[int, list]:
+    """Week of a plan -> the plants in the tent that this week feeds right now."""
+    out: dict[int, list] = {}
+    for pid in plants.occupied_plants(conn, plants.now_ts()):
+        pos = plan_position(conn, today, pid)
+        if pos and pos[:2] == (typ, box_phase) and plants.current_phase(conn, pid) == box_phase:
+            out.setdefault(pos[2], []).append(conn.execute("SELECT id, slot, sorte FROM plant WHERE id=?", (pid,)).fetchone())
+    return out
 
 
 def plant_recipe(conn, plant_id: int, today) -> str:

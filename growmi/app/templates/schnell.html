@@ -49,7 +49,12 @@
   <h2 id="q-aufgaben">Fällige Aufgaben</h2>
   <ul class="tasks">
     {% for t in due %}<li><span>{{ tr(t.title) }}</span>
-      <form class="inline-form" method="post" action="{{ root }}/aufgabe/{{ t.id }}/erledigt"><input type="hidden" name="back" value="/pflanze/{{ p.id }}/schnell?ok=aufgabe"><button class="btn" aria-label="Aufgabe erledigt">{{ icon('check') }} Erledigt</button></form></li>{% endfor %}
+      <span class="row-actions">
+        {% if not public and t.key in ('auto_bluete', 'auto_bluete_spaet') %}
+        <form class="inline-form" method="post" action="{{ root }}/aufgabe/{{ t.id }}/bluete"><input type="hidden" name="back" value="/pflanze/{{ p.id }}/schnell?ok=aufgabe"><button class="btn">Auf Blüte setzen</button></form>
+        {% endif %}
+        <form class="inline-form" method="post" action="{{ root }}/aufgabe/{{ t.id }}/erledigt"><input type="hidden" name="back" value="/pflanze/{{ p.id }}/schnell?ok=aufgabe"><button class="btn" aria-label="Aufgabe erledigt">{{ icon('check') }} Erledigt</button></form>
+      </span></li>{% endfor %}
   </ul>
 </section>
 {% endif %}

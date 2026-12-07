@@ -16,6 +16,16 @@ def get_strain(conn, strain_id: int):
     return conn.execute("SELECT * FROM strain WHERE id=?", (strain_id,)).fetchone()
 
 
+def _find_strain(conn, sorte: str, hersteller: str):
+    return conn.execute("SELECT id, typ FROM strain WHERE sorte=? COLLATE NOCASE AND hersteller=? COLLATE NOCASE",
+                        _clean(sorte, hersteller)).fetchone()
+
+
+def strain_typ(conn, sorte: str, hersteller: str) -> str | None:
+    row = _find_strain(conn, sorte, hersteller)
+    return row["typ"] if row else None
+
+
 def add_strain(conn, sorte: str, hersteller: str = "", notiz: str = "", typ: str | None = None) -> int:
     sorte, hersteller = _clean(sorte, hersteller)
     typ = norm_typ(typ)
@@ -29,9 +39,7 @@ def add_strain(conn, sorte: str, hersteller: str = "", notiz: str = "", typ: str
 
 def ensure_strain(conn, sorte: str, hersteller: str = "", typ: str | None = None) -> int:
     """Id of the template for this Sorte + Hersteller (case-insensitive); created if missing."""
-    sorte, hersteller = _clean(sorte, hersteller)
-    row = conn.execute("SELECT id FROM strain WHERE sorte=? COLLATE NOCASE AND hersteller=? COLLATE NOCASE",
-                       (sorte, hersteller)).fetchone()
+    row = _find_strain(conn, sorte, hersteller)
     return row["id"] if row else add_strain(conn, sorte, hersteller, typ=typ)
 
 

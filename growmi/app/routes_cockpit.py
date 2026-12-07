@@ -2,7 +2,7 @@ from datetime import date, datetime
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 
-from . import cockpit, config, events, jobs, phase_link, plants, tasks
+from . import cockpit, config, events, heatmap, jobs, phase_link, plants, tasks
 from .routes_home import live_values
 from .routes_plants import _detail, _plant_or_404, _safe_back
 from .web import get_conn, redirect, render
@@ -15,7 +15,13 @@ def _page(request, conn, status=200, error=None):
     data = cockpit.build(request.app.state.ha, conn, request.app.state.options, datetime.now())
     ha = request.app.state.ha
     box = config.state(ha, "phase") or jobs.last_box_phase(conn)
-    return render(request, "cockpit.html", status, error=error, live=live_values(ha, box, data), **data)
+    live = live_values(ha, box, data)
+    mix = data["vpd_mix"]
+    if mix and live["vpd"]:  # off the band for the plant mix: say why, like the tile does for the box band
+        v, (lo, hi) = float(live["vpd"]), mix["band"]
+        mix["why"] = heatmap.reason(-1 if v < lo else 1 if v > hi else 0, float(live["temp"]) if live["temp"] else None,
+                                    float(live["rh"]) if live["rh"] else None, box)
+    return render(request, "cockpit.html", status, error=error, live=live, **data)
 
 
 @router.get("/cockpit")
@@ -44,8 +50,10 @@ def exhaust_mode(request: Request, modus: str = Form(""), conn=Depends(get_conn)
 
 
 def _task_or_404(conn, task_id: int):
-    if conn.execute("SELECT 1 FROM task WHERE id=?", (task_id,)).fetchone() is None:
+    task = conn.execute("SELECT * FROM task WHERE id=?", (task_id,)).fetchone()
+    if task is None:
         raise HTTPException(404)
+    return task
 
 
 @router.post("/aufgabe/{task_id}/erledigt")
@@ -59,6 +67,20 @@ def task_done(request: Request, task_id: int, back: str = Form("/cockpit"), conn
 def task_snooze(request: Request, task_id: int, back: str = Form("/cockpit"), conn=Depends(get_conn)):
     _task_or_404(conn, task_id)
     tasks.snooze(conn, task_id, 1, date.today())
+    return redirect(request, _safe_back(back, "/cockpit"))
+
+
+@router.post("/aufgabe/{task_id}/bluete")
+def task_bloom(request: Request, task_id: int, back: str = Form("/cockpit"), conn=Depends(get_conn)):
+    with conn:
+        conn.execute("BEGIN IMMEDIATE")
+        task = _task_or_404(conn, task_id)
+        if task["key"] not in tasks.AUTO_BLOOM_KEYS:
+            raise HTTPException(400)
+        plant_id, ts = task["plant_id"], plants.now_ts()
+        tasks.close_auto_bloom_tasks(conn, plant_id, ts)
+        if plants.current_phase(conn, plant_id) in tasks.PRE_BLOOM_PHASES:
+            plants.set_phase(conn, plant_id, "Blüte", ts)
     return redirect(request, _safe_back(back, "/cockpit"))
 
 

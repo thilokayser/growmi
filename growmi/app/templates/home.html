@@ -34,13 +34,13 @@
       <small class="slot-pos">{{ slot_label(c.slot) }}</small>
       <span class="canopy-box" aria-hidden="true">{% if c.photo %}<span class="canopy photo ph-{{ c.phase }}" style="--size:{{ '%g' % c.canopy }}%"><img src="{{ root }}/fotos/t_{{ c.photo }}" alt="" loading="lazy"></span>{% else %}<span class="canopy ph-{{ c.phase }}" style="--size:{{ '%g' % c.canopy }}%{% if c.plant.kreis and c.plant.kreis.startswith('#') %};--ph:{{ c.plant.kreis }}{% endif %}"></span>{% endif %}</span>
       <span class="sorte">{{ nick(c.plant) }}</span>{% if nick(c.plant) != c.plant.sorte %}<small>{{ c.plant.sorte }}</small>{% endif %}
-      <span class="chip ph-{{ c.phase }}">{{ tr(c.phase) }}</span>{% if c.plant.typ %}<small>{{ c.plant.typ|typ }}</small>{% endif %}
+      <span class="chip ph-{{ c.phase }}">{{ tr(c.phase) }}{% if c.plan_week is not none %} <small>W{{ c.plan_week }}</small>{% endif %}</span>{% if c.plant.typ %}<small>{{ c.plant.typ|typ }}</small>{% endif %}
       <small class="num">Tag {{ c.phase_day }} in dieser Phase</small>
       <small class="num">{{ c.water_ago }}{% if c.last_l_display %} · <span class="water-amount">{{ c.last_l_display }} L</span>{% endif %}</small>
       {% if c.trend %}<small>{{ tr('trinkt weniger als sonst') if c.trend == 'weniger' else tr('trinkt mehr als sonst') }}</small>{% endif %}
       <small class="num">Woche {{ c.week }} · {{ c.age_days }} Tage alt · {{ '%g' % (c.water_l|round(1)) }} L</small>
       </a>
-      <a class="water-btn" href="{{ root }}/pflanze/{{ c.plant.id }}/giessen" data-name="{{ c.plant.sorte }}" data-liters="{{ c.last_l }}" data-rezept="{{ c.rezept }}"{% if c.own_plan %} data-own-plan{% endif %} aria-label="{{ tr('Gießen') }}: {{ c.plant.sorte }}">{{ icon('droplet') }}</a>
+      <a class="water-btn" href="{{ root }}/pflanze/{{ c.plant.id }}/giessen" data-name="{{ c.plant.sorte }}" data-liters="{{ c.last_l }}" data-rezept="{{ c.rezept }}"{% if c.plan %} data-plan-label="{{ c.plan.label }}" data-plan-mix='{{ dict(c.plan["items"])|tojson }}'{% endif %} aria-label="{{ tr('Gießen') }}: {{ c.plant.sorte }}">{{ icon('droplet') }}</a>
     </div>
     {% else %}
     <a class="slot free" data-slot="{{ c.slot }}" data-pos="{{ c.pos }}" style="grid-row:{{ c.row }};grid-column:{{ c.col }}" href="{{ root }}/pflanze/neu?slot={{ c.slot }}">
@@ -75,7 +75,7 @@
       <span class="gauge" aria-hidden="true"><i style="width:{{ live.rh_pct }}%"></i></span><span class="stat-label">Luftfeuchte</span></div>{% endif %}
     {% if live.has.vpd %}<div class="stat c-vpd"><span class="stat-value num">{{ live.vpd or '–' }}{% if live.vpd %}<small>kPa</small>{% endif %}</span>
       <span class="gauge" aria-hidden="true"><i style="width:{{ live.vpd_pct }}%"></i></span>
-      <span class="stat-label">VPD{% if live.vpd_status %} · {{ tr('im Ziel') if live.vpd_status == 'ok' else tr('außerhalb') }}{% endif %}</span></div>{% endif %}
+      <span class="stat-label">VPD{% if live.vpd_status %} · {{ tr('im Ziel') if live.vpd_status == 'ok' else (live.vpd_why or tr('außerhalb')) }}{% endif %}</span></div>{% endif %}
   </div>
 </section>{% endif %}
 </div>
@@ -91,13 +91,19 @@
   var dlg = document.getElementById("water-dialog");
   if (!dlg.showModal) return;  // old browser: the button stays a link to the plant's own watering page
   var form = dlg.querySelector("form");
+  var select = form.elements.rezept;
   document.querySelectorAll(".water-btn").forEach(function (b) {
-    if (b.hasAttribute("data-own-plan")) return;  // autoflower with its own plan week: its watering page knows that plan
     b.addEventListener("click", function (e) {
       e.preventDefault();
       form.action = b.href;
       form.elements.liters.value = b.dataset.liters;
-      form.elements.rezept.value = b.dataset.rezept;  // the recipe of the plant's own phase
+      var plan = select.querySelector('option[value="plan"]');
+      if (b.dataset.planLabel) {
+        if (plan) plan.textContent = b.dataset.planLabel;
+        else select.add(new Option(b.dataset.planLabel, "plan"), 0);
+      } else if (plan) plan.remove();
+      form.dataset.planMix = b.dataset.planMix || "{}";
+      select.value = b.dataset.rezept;  // the recipe of the plant's own phase
       document.getElementById("water-title").textContent = b.dataset.name;
       form.dispatchEvent(new Event("water-open"));
       dlg.showModal();

@@ -132,3 +132,30 @@ def test_first_hour_after_lights_on_is_judged_like_the_night(conn):
     cells = heatmap.build(conn)["cells"]
     assert cells[("2026-11-10", 4)]["status"] == 0   # ramp hour, night band
     assert cells[("2026-11-10", 5)]["status"] == -1  # regular daytime hour, Blüte band starts at 1.2 by default
+
+
+def test_causes_name_heat_dryness_cold_and_humidity():
+    assert heatmap.causes(0, 30, 30, "Blüte") == []
+    assert heatmap.causes(1, 29.5, 38, "Blüte") == ["warm", "trocken"]
+    assert heatmap.causes(1, 24, 45, "Blüte") == ["trocken"]  # both in range: too dry for the temperature
+    assert heatmap.causes(-1, 17, 80, "Blüte") == ["kalt", "feucht"]
+    assert heatmap.causes(-1, 19, 60, "Blüte", light=False) == ["feucht"]  # 19 °C is fine in the dark
+    assert heatmap.reason(1, 29.5, 38, "Blüte") == "zu warm, zu trocken (29.5 °C · 38 %)"
+    assert heatmap.reason(-1, None, None, "Wachstum") == "zu feucht"
+
+
+def test_heatmap_cells_and_weak_spots_say_why(conn):
+    fill(conn, hours_low=(2, 3, 4))
+    conn.execute("UPDATE climate_hour SET temp=16, rh=60 WHERE hour IN (2, 3, 4)")
+    conn.commit()
+    data = heatmap.build(conn, 10)
+    cell = next(c for (d, h), c in data["cells"].items() if h == 2)
+    assert cell["causes"] == ["kalt"] and cell["why"].startswith("zu kalt (16.0 °C")
+    assert any("Meist zu kalt: 02–05 Uhr" in w for w in data["weak"])
+
+
+def test_live_vpd_tile_says_why_it_is_off(web):
+    web.ha.states.update({"input_select.grow_phase": "Blüte", "sensor.growbox_vpd": "2.1",
+                          "sensor.growbox_temperatur": "30.2", "sensor.growbox_luftfeuchtigkeit": "35"})
+    for url in ("/", "/cockpit"):
+        assert "zu warm, zu trocken (30.2 °C · 35 %)" in web.client.get(url).text, url

@@ -180,7 +180,7 @@ def test_home_shows_live_climate_tiles(web):
     assert 'class="card hero"' in t and "22.8" in t and "66" in t and "0.94" in t and "im Ziel" in t
     assert "Wachstum" in t
     web.ha.states["sensor.growbox_vpd"] = "1.9"
-    assert "außerhalb" in web.client.get("/").text
+    assert "zu trocken (22.8 °C · 66 %)" in web.client.get("/").text  # off the band: the tile says why
 
 
 def test_home_tiles_survive_missing_ha_values(web):

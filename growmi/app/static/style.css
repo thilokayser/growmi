@@ -142,6 +142,7 @@ summary { min-height: 2.75rem; display: flex; align-items: center; gap: .6rem; c
 summary::before { content: ""; width: .45rem; height: .45rem; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); }
 details[open] > summary::before { transform: rotate(45deg); }
 .req { color: var(--danger); }
+.off-plan { color: var(--danger); font-weight: 700; }
 .error { background: color-mix(in srgb, var(--danger) 16%, var(--bg)); border: 1px solid var(--danger);
   border-radius: .9rem; padding: .75rem 1rem; }
 .inline-form { display: inline; }
@@ -236,6 +237,7 @@ table + form, table + details, table + .actions { margin-top: 1rem; }
 .marker { position: absolute; top: .2rem; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 2px;
   padding: 1px 6px; font-size: .7rem; font-weight: 700; background: var(--card); color: var(--text);
   border: 1px solid var(--border); border-radius: 999px; }
+.bar.forecast { opacity: .45; background: repeating-linear-gradient(135deg, var(--ph) 0 6px, transparent 6px 10px); }
 .today { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--text); border-radius: 1px; }
 .tl-sum { margin: 0; color: var(--muted); font-size: .85rem; }
 .axis { display: flex; justify-content: space-between; color: var(--muted); font-size: .85rem; }

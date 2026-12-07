@@ -42,6 +42,7 @@ def last_liters(conn, plant_id: int) -> float | None:
 
 def slot_cards(conn, now: datetime, reminder_days: int) -> list[dict]:
     cards = []
+    today = now.date()
     for slot in config.slots():
         pid = plants.slot_occupant(conn, slot)
         pos, row, col = slot_pos(slot)
@@ -53,15 +54,16 @@ def slot_cards(conn, now: datetime, reminder_days: int) -> list[dict]:
         ab = conn.execute("SELECT ab FROM plant_phase WHERE plant_id=? ORDER BY ab DESC, id DESC LIMIT 1",
                           (pid,)).fetchone()["ab"]
         age = _days(p["keimdatum"] or p["eingesetzt_am"], now)
-        since = calc.days_since_water(conn, pid, now.date())
+        since = calc.days_since_water(conn, pid, today)
         liters = last_liters(conn, pid)
-        sug = thirst.suggestion(conn, pid, now.date())
+        sug = thirst.suggestion(conn, pid, today)
         photo = conn.execute("SELECT filename FROM photo WHERE plant_id=? ORDER BY ts DESC, id DESC LIMIT 1",
                              (pid,)).fetchone() if p["kreis"] == "foto" else None
+        pw = watering.plant_phase_week(conn, pid, today)
+        plan = watering.current_recipe(conn, today, pid)
         cards.append({**place, "plant": p, "canopy": canopy_pct(age), "phase": plants.current_phase(conn, pid),
-                      "photo": photo["filename"] if photo else None, "rezept": watering.plant_recipe(conn, pid, now.date()),
-                      # an autoflower off the box's plan week: the sheet only knows the box plan, so use the plant's page
-                      "own_plan": watering.plant_phase_week(conn, pid, now.date()) not in (None, jobs.phase_week(conn, now.date())),
+                      "photo": photo["filename"] if photo else None, "rezept": watering.plant_recipe(conn, pid, today),
+                      "plan_week": pw[1] if pw else None, "plan": plan if plan["source"] == "plan" else None,
                       "phase_day": _days(ab, now) + 1, "age_days": age, "week": age // 7 + 1,
                       "water_l": calc.plant_totals(conn, pid).water_l,
                        "water_ago": _ago(since),
@@ -91,12 +93,14 @@ def live_values(ha, box_phase: str | None, current: dict | None = None) -> dict:
         status = "ok" if band[0] <= float(vpd) <= band[1] else "warn"
     temp = _num(current["temperature"] if current is not None else config.state(ha, "temp"), 1)
     rh = _num(config.state(ha, "rh"), 0)
+    why = heatmap.reason(-1 if float(vpd) < band[0] else 1, float(temp) if temp else None, float(rh) if rh else None,
+                         box_phase) if status == "warn" else ""
     pct = lambda v, lo, hi: round(min(max((float(v) - lo) / (hi - lo), 0), 1) * 100) if v else 0  # bar fill: scale of the gauge
     online = current["online"] if current is not None else config.state(ha, "online")
     return {"phase": box_phase or config.state(ha, "phase") or "–",
             "temp": temp, "rh": rh, "temp_pct": pct(temp, 15, 35), "rh_pct": pct(rh, 0, 100), "vpd_pct": pct(vpd, 0, 2.5),
             "online": None if online is None else online == "on",
-            "vpd": vpd, "vpd_status": status,
+            "vpd": vpd, "vpd_status": status, "vpd_why": why,
             "has": {k: bool(config.entity(k)) for k in ("phase", "temp", "rh", "vpd")}}
 
 
@@ -147,19 +151,22 @@ def _watered_today(conn) -> set[int]:
 
 def _giessen_ctx(conn, form=None, error=None, typed=None, checked=None):
     form = dict(form or {})
+    today = date.today()
     plist = occupied_now(conn)
     current = {p["id"] for p in plist}
     others = [p for p in conn.execute("SELECT id, slot, sorte FROM plant ORDER BY id DESC") if p["id"] not in current]
     water = water_options(conn)
     # a plant is mostly watered the same amount: show its last one as the hint for an own amount
     last = {p["id"]: t for p in [*plist, *others]
-            if (t := thirst.liters_text(thirst.suggestion(conn, p["id"], date.today()), last_liters(conn, p["id"])))}
+            if (t := thirst.liters_text(thirst.suggestion(conn, p["id"], today), last_liters(conn, p["id"])))}
     if checked is None:  # whoever was watered alone today stays unticked: no double watering
         done = _watered_today(conn)
         checked = {p["id"] for p in plist if p["id"] not in done}
     ml = form.get("ml") or {}
-    plant_rezept = {p["id"]: watering.plant_recipe(conn, p["id"], date.today()) for p in [*plist, *others]}
-    return {"plant_rezept": plant_rezept, "ferts": [{"id": i, "produkt": n} for i, n in sorted(water["ferts"].items(), key=lambda t: t[1])],
+    plant_rezept = {p["id"]: watering.plant_recipe(conn, p["id"], today) for p in [*plist, *others]}
+    plant_plans = {pid: watering.current_recipe(conn, today, pid) for pid, rezept in plant_rezept.items() if rezept == "plan"}
+    return {"plant_rezept": plant_rezept, "plant_plans": plant_plans,
+            "ferts": [{"id": i, "produkt": n} for i, n in sorted(water["ferts"].items(), key=lambda t: t[1])],
             "plants": plist, "others": others, "recipes": water["recipes"], "plan": water["plan"],
             "default_rezept": form.get("rezept") or "pflanze", "form": form, "error": error,
             "ts": form.get("ts") or plants.now_ts(), "last": last, "typed": typed or {}, "ml": ml, "checked": checked,

@@ -2,14 +2,14 @@
 {% block title %}Belegungsplaner{% endblock %}
 {% block content %}
 <h1>Belegungsplaner</h1>
-<p class="muted">Geschätzte Ernte je Platz (Faustwerte: Blüte 9 Wochen, Autoflower 85 Tage) und wann der Nachfolger keimen sollte, damit er beim Freiwerden bereitsteht ({{ germ }} Tage Keimphase).</p>
+<p class="muted">Geschätzte Ernte je Platz (aus den eigenen Ernten derselben Sorte, sonst Faustwerte: Blüte 9 Wochen, Autoflower 85 Tage) und wann der Nachfolger keimen sollte, damit er beim Freiwerden bereitsteht ({{ germ }} Tage Keimphase).</p>
 <div class="sorte-group"><table class="num"><tbody>
   {% for r in rows %}
   <tr class="plant">
     <td data-label="Platz"><b>Platz {{ r.slot }}</b><br><span class="muted">{{ r.pos }}</span></td>
     {% if r.plant %}
     <td data-label="Pflanze">{{ r.plant.sorte }}<br>{% if r.phase %}<span class="chip ph-{{ r.phase }}">{{ tr(r.phase) }}</span>{% endif %}</td>
-    <td data-label="Ernte" class="num">{% if r.harvest %}Ernte ca. {{ r.harvest|dt }}<br><span class="muted">in {{ r.days_left }} Tagen</span>{% else %}<span class="muted">in Trocknung oder fertig</span>{% endif %}</td>
+    <td data-label="Ernte" class="num">{% if r.harvest %}Ernte ca. {{ r.harvest|dt }}<br><span class="muted">in {{ r.days_left }} Tagen</span><br><small class="muted">{% if r.basis %}eigene Daten ({{ r.basis }} Pflanzen){% else %}Faustwert{% endif %}</small>{% else %}<span class="muted">in Trocknung oder fertig</span>{% endif %}</td>
     <td data-label="Nachfolger" class="num">{% if r.next_start %}Nachfolger keimen ab<br><b>{{ r.next_start|dt }}</b>{% endif %}</td>
     {% else %}
     <td colspan="3"><span class="muted">frei</span> · <a href="{{ root }}/pflanze/neu?slot={{ r.slot }}">jetzt einsetzen</a></td>
@@ -17,4 +17,20 @@
   </tr>
   {% endfor %}
 </tbody></table></div>
+{% if tl %}
+<h2>Zeitstrahl</h2>
+<p class="muted">Bisherige Phasen aus dem Tagebuch, danach die Prognose bis zur Ernte (heller). Der Strich ist heute.</p>
+{% for t in tl.rows %}
+<div class="tl-row">
+  <a href="{{ root }}/pflanze/{{ t.row.plant.id }}">Platz {{ t.row.slot }} · {{ nick(t.row.plant) }}</a>
+  <div class="track" aria-hidden="true">
+    {% for b in t.bars %}<div class="bar ph-{{ b.phase }}" style="left:{{ b.left_pct }}%;width:{{ b.width_pct }}%"><span>{{ tr(b.phase) }}</span></div>{% endfor %}
+    {% for b in t.future %}<div class="bar forecast ph-{{ b.phase }}" style="left:{{ b.left_pct }}%;width:{{ b.width_pct }}%"><span>{{ tr(b.phase) }}</span></div>{% endfor %}
+    {% if 0 <= tl.today_pct <= 100 %}<div class="today" style="left:{{ tl.today_pct }}%"></div>{% endif %}
+  </div>
+  <p class="tl-sum num">{% if t.row.harvest %}Ernte ca. {{ t.row.harvest|dt }}{% else %}in Trocknung oder fertig{% endif %}</p>
+</div>
+{% endfor %}
+<p class="axis num"><span>{{ tl.start|dt }}</span><span>{{ tl.end|dt }}</span></p>
+{% endif %}
 {% endblock %}

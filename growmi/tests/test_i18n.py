@@ -100,6 +100,10 @@ def test_form_values_stay_german_in_english(web):
 
 def test_stored_task_titles_follow_the_language(web):
     ids = populate(web)
+    c = web.conn()  # the fixture's autoflower is already in flower, so its bloom check is closed: store a task of its own
+    c.execute("INSERT INTO task(plant_id, key, title, due) VALUES (?, 'topping', 'Topping/LST prüfen (Tag 21)', date('now'))", (ids[0],))
+    c.commit()
+    c.close()
     config.save(web.conn(), {**config.EXAMPLE, "lang": "en"})
     i18n.set_lang("en")
     html = web.client.get("/cockpit").text

@@ -1,6 +1,6 @@
 from datetime import datetime, time, timedelta
 
-from . import climate, config, events, heatmap, jobs, phase_link, settings, tasks, thirst
+from . import climate, config, events, heatmap, jobs, phase_link, plants, settings, tasks, thirst
 from .i18n import tr
 
 MODES = ("Auto", "Dauer an", "Dauer aus")
@@ -22,6 +22,22 @@ def _chart(ha, entity: str | None, title: str, unit: str, now: datetime, band: t
         out["band"] = climate.band_box(band, lo, hi)
         out["target"] = f"{tr('Ziel')} {band[0]:g}–{band[1]:g} {unit}"
     return out
+
+
+def vpd_mix(conn, box: str | None, now: datetime) -> dict | None:
+    """Plants in different phases want different VPD (autoflowers keep their own phase): the daytime band weighted
+    by how many plants stand in each phase. Only a hint, the HA automation keeps following the box phase."""
+    counts: dict[str, int] = {}
+    for pid in plants.occupied_plants(conn, now.strftime("%Y-%m-%dT%H:%M")):
+        phase = plants.current_phase(conn, pid)
+        if phase in plants.BOX_PHASES and heatmap.band(phase):
+            counts[phase] = counts.get(phase, 0) + 1
+    if len(counts) < 2:
+        return None
+    n = sum(counts.values())
+    lo, hi = (round(sum(heatmap.band(ph)[i] * c for ph, c in counts.items()) / n, 2) for i in (0, 1))
+    return {"band": (lo, hi), "box_band": heatmap.band(box),
+            "counts": [(ph, counts[ph]) for ph in plants.BOX_PHASES if ph in counts]}
 
 
 NIGHT_RH_LIMIT = {"Blüte": 70}  # % at lights off; other phases tolerate more. Wet nights in flower invite mould
@@ -119,4 +135,5 @@ def build(ha, conn, options: dict, now: datetime) -> dict:
         "eur": f"{kwh * price:.2f}" if kwh is not None and price > 0 else None,
         "events": events.list_events(conn, 8), "today_iso": now.date().isoformat(),
         "phase_suggestion": phase_link.suggestion(conn, ha, now.date()), "back": "/cockpit",
+        "vpd_mix": vpd_mix(conn, box, now),
     }

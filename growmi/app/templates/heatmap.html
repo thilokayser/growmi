@@ -6,8 +6,9 @@
 {% else %}
 <p class="muted">Jede Zeile ein Tag, jede Spalte eine Stunde. Das VPD wird gegen das Band der jeweiligen Phase (Licht an) oder das Nachtband 0,5–0,9 kPa (Licht aus) bewertet.</p>
 <ul class="legend">
-  <li class="chip hm-key hm-low">zu feucht (VPD zu niedrig)</li><li class="chip hm-key hm-ok">im Band</li><li class="chip hm-key hm-high">zu trocken (VPD zu hoch)</li>
+  <li class="chip hm-key hm-low">VPD zu niedrig (zu feucht oder zu kalt)</li><li class="chip hm-key hm-ok">im Band</li><li class="chip hm-key hm-high">VPD zu hoch (zu trocken oder zu warm)</li>
 </ul>
+<p class="muted">Die Liste oben und der Hinweis beim Zeigen auf ein Feld nennen den Grund aus Temperatur und Luftfeuchte der Stunde.</p>
 {% if d.weak %}<ul class="alerts">{% for w in d.weak %}<li>{{ w }}</li>{% endfor %}</ul>{% else %}<p class="all-clear">Keine auffälligen Tageszeiten.</p>{% endif %}
 <div class="hm-wrap"><table class="heatmap">
   <thead><tr><th scope="col"><span class="visually-hidden">Tag</span></th>{% for h in hours %}<th scope="col" class="hm-h">{{ h if h % 3 == 0 else '' }}<span class="visually-hidden">{{ h }} Uhr</span></th>{% endfor %}</tr></thead>
@@ -15,7 +16,7 @@
   {% for day in d.days %}
   <tr><th scope="row">{{ day[8:10] }}.{{ day[5:7] }}.</th>
     {% for h in hours %}{% set c = d.cells.get((day, h)) %}
-    {% if c %}<td class="hm {{ 'hm-low' if c.status < 0 else ('hm-high' if c.status > 0 else 'hm-ok') }}" title="{{ h }} Uhr: VPD {{ '%.2f' % c.vpd }}"><span class="visually-hidden">{{ tr('zu feucht') if c.status < 0 else (tr('zu trocken') if c.status > 0 else tr('im Band')) }}, VPD {{ '%.2f' % c.vpd }}</span></td>
+    {% if c %}<td class="hm {{ 'hm-low' if c.status < 0 else ('hm-high' if c.status > 0 else 'hm-ok') }}" title="{{ h }} Uhr: VPD {{ '%.2f' % c.vpd }}{{ ' – ' ~ c.why if c.why }}"><span class="visually-hidden">{{ c.why or tr('im Band') }}, VPD {{ '%.2f' % c.vpd }}</span></td>
     {% else %}<td class="hm hm-none"><span class="visually-hidden">keine Daten</span></td>{% endif %}
     {% endfor %}
   </tr>

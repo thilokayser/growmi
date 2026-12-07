@@ -12,12 +12,15 @@
     {% if live.has.temp %}<div class="tile"><span class="tile-label">Temperatur</span><span class="tile-value num">{{ live.temp or '–' }}{% if live.temp %}<small> °C</small>{% endif %}</span>{% if ranges.temp %}<span class="tile-range num">{{ ranges.temp }}</span>{% endif %}</div>{% endif %}
     {% if live.has.rh %}<div class="tile"><span class="tile-label">Luftfeuchte</span><span class="tile-value num">{{ live.rh or '–' }}{% if live.rh %}<small> %</small>{% endif %}</span>{% if ranges.rh %}<span class="tile-range num">{{ ranges.rh }}</span>{% endif %}</div>{% endif %}
     {% if live.has.vpd %}<div class="tile"><span class="tile-label">VPD</span><span class="tile-value num">{{ live.vpd or '–' }}{% if live.vpd %}<small> kPa</small>{% endif %}</span>
-      {% if live.vpd_status %}<span class="tile-status {{ live.vpd_status }}"><i aria-hidden="true"></i>{{ tr('im Ziel') if live.vpd_status == 'ok' else tr('außerhalb') }}</span>{% endif %}{% if ranges.vpd %}<span class="tile-range num">{{ ranges.vpd }}</span>{% endif %}</div>{% endif %}
+      {% if live.vpd_status %}<span class="tile-status {{ live.vpd_status }}"><i aria-hidden="true"></i>{{ tr('im Ziel') if live.vpd_status == 'ok' else (live.vpd_why or tr('außerhalb')) }}</span>{% endif %}{% if ranges.vpd %}<span class="tile-range num">{{ ranges.vpd }}</span>{% endif %}</div>{% endif %}
     {% if night %}<div class="tile night-tile"><span class="tile-label">Letzte Nacht · {{ night.hours }} h dunkel</span>
       <span class="tile-value num">{{ '%.0f' % night.rh_avg }}<small> %</small> · {{ '%.1f' % night.t_avg }}<small> °C</small></span>
       <span class="tile-status {{ 'warn' if night.humid_h >= 2 or night.cold_h else '' }}"><i aria-hidden="true"></i>{% if night.humid_h >= 2 %}{{ night.humid_h }} h über {{ night.rh_limit }} %{% elif night.cold_h %}{{ night.cold_h }} h unter 18 °C{% else %}{{ tr('im Ziel') }}{% endif %}</span>
       <span class="tile-range num">max {{ '%.0f' % night.rh_max }} % · min {{ '%.1f' % night.t_min }} °C{% if night.day_rh is not none %} · Tag {{ '%.0f' % night.day_rh }} % / {{ '%.1f' % night.day_t }} °C{% endif %}</span></div>{% endif %}
   </div>
+  {% if vpd_mix %}{% set mix_counts %}{% for ph, n in vpd_mix.counts %}{{ n }} × {{ tr(ph) }}{{ ', ' if not loop.last }}{% endfor %}{% endset %}
+  <p class="muted vpd-mix">Im Zelt stehen Pflanzen in verschiedenen Phasen ({{ mix_counts }}). Das Ziel-VPD folgt der Box-Phase, für den Pflanzenmix passt {{ '%g' % vpd_mix.band[0] }}–{{ '%g' % vpd_mix.band[1] }} kPa.
+    {% if vpd_mix.why %}Der aktuelle Wert liegt außerhalb: {{ vpd_mix.why }}.{% elif live.vpd %}Der aktuelle Wert liegt darin.{% endif %}</p>{% endif %}
 </section>{% endif %}
 
 <div class="cockpit-cols">
@@ -36,6 +39,9 @@
     {% for t in tasks %}
     <li><span><a class="task-plant" href="{{ root }}/pflanze/{{ t.plant_id }}"><b>Platz {{ t.slot }} · {{ t.sorte }}</b></a><br>{{ tr(t.title) }}{% if t.due < today_iso %} <small class="muted">(seit {{ t.due|dt }})</small>{% endif %}</span>
       <span class="row-actions">
+        {% if t.key in ('auto_bluete', 'auto_bluete_spaet') %}
+        <form class="inline-form" method="post" action="{{ root }}/aufgabe/{{ t.id }}/bluete"><input type="hidden" name="back" value="/cockpit"><button class="btn">Auf Blüte setzen</button></form>
+        {% endif %}
         <form class="inline-form" method="post" action="{{ root }}/aufgabe/{{ t.id }}/erledigt"><input type="hidden" name="back" value="/cockpit"><button class="btn" aria-label="Aufgabe erledigt">{{ icon('check') }} Erledigt</button></form>
         <form class="inline-form" method="post" action="{{ root }}/aufgabe/{{ t.id }}/spaeter"><input type="hidden" name="back" value="/cockpit"><button class="icon-btn" aria-label="Auf morgen verschieben">+1</button></form>
       </span></li>

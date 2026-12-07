@@ -95,4 +95,25 @@
   </table>
 </section>
 {% endif %}
+{% if durations and status != 'wachstum' %}
+<section class="sorte-group dauer">
+  <h2>Phasendauer je Sorte</h2>
+  <p class="muted">Durchschnitt in Tagen über geerntete Pflanzen.</p>
+  <table class="num">
+    <thead><tr><th scope="col">Sorte</th><th scope="col">Typ</th><th scope="col">n</th><th scope="col">Keimling</th><th scope="col">Wachstum</th><th scope="col">Blüte</th><th scope="col">Gesamt</th></tr></thead>
+    <tbody>
+    {% for d in durations %}
+    <tr>
+      <td data-label="Sorte">{{ d.sorte }}</td>
+      <td data-label="Typ">{{ ('auto'|typ) if d.auto else ('photo'|typ) }}</td>
+      <td data-label="n">{{ d.n }}</td>
+      {% for k in ('Keimling', 'Wachstum', 'Blüte', 'total') %}
+      <td data-label="{{ tr(k) if k != 'total' else tr('Gesamt') }}">{{ ('%.0f' % d[k]) if d[k] is not none else '–' }}</td>
+      {% endfor %}
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
 {% endblock %}

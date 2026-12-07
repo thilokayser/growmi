@@ -34,7 +34,8 @@ def weekly_report(request: Request, conn=Depends(get_conn)):
 
 @router.get("/planung")
 def planning(request: Request, conn=Depends(get_conn)):
-    return render(request, "planung.html", rows=planner.forecast(conn, date.today()), germ=planner.GERM_DAYS)
+    rows = planner.forecast(conn, date.today())
+    return render(request, "planung.html", rows=rows, germ=planner.GERM_DAYS, tl=planner.timeline(conn, rows, date.today()))
 
 
 @router.get("/probleme")
@@ -53,30 +54,33 @@ def problems(request: Request, tag: str = "", conn=Depends(get_conn)):
     return render(request, "probleme.html", items=items, counts=counts, tags=entries.TAGS, tag=tag)
 
 
-def _plan_ctx(conn, phase: str):
+def _plan_ctx(conn, phase: str, typ: str = ""):
     fert = conn.execute("SELECT id, produkt FROM fertilizer ORDER BY produkt").fetchall()
-    plan = {w: watering.get_week_plan(conn, phase, w) for w in WEEKS}
-    return {"phase": phase, "phases": plants.BOX_PHASES, "fert": fert, "weeks": WEEKS, "plan": plan}
+    plan = {w: watering.get_week_plan(conn, phase, w, typ) for w in WEEKS}
+    return {"phase": phase, "phases": plants.BOX_PHASES, "fert": fert, "weeks": WEEKS, "plan": plan, "typ": typ,
+            "now_in": watering.plants_in_plan(conn, phase, typ, date.today())}
 
 
 @router.get("/stammdaten/wochenplan")
-def week_plan(request: Request, phase: str = "Blüte", conn=Depends(get_conn)):
-    return render(request, "wochenplan.html", error=None, **_plan_ctx(conn, phase if phase in plants.BOX_PHASES else "Blüte"))
+def week_plan(request: Request, phase: str = "Blüte", typ: str = "", conn=Depends(get_conn)):
+    return render(request, "wochenplan.html", error=None, **_plan_ctx(conn, phase if phase in plants.BOX_PHASES else "Blüte",
+                                                                    typ if typ in watering.PLAN_TYPES else ""))
 
 
 @router.post("/stammdaten/wochenplan/{phase}")
 async def save_week_plan(request: Request, phase: str, conn=Depends(get_conn)):
-    if phase not in plants.BOX_PHASES:
-        return render(request, "wochenplan.html", 400, error=tr("Unbekannte Phase"), **_plan_ctx(conn, "Blüte"))
     form = await request.form()
+    typ = str(form.get("typ", ""))
+    if phase not in plants.BOX_PHASES or typ not in watering.PLAN_TYPES:
+        return render(request, "wochenplan.html", 400, error=tr("Unbekannte Phase"), **_plan_ctx(conn, "Blüte"))
     try:
         for w in WEEKS:
             items = [(int(k.split("_")[2]), plants.parse_decimal(v)) for k, v in form.items()
                      if k.startswith(f"ml_{w}_") and str(v).strip()]
-            watering.set_week_plan(conn, phase, w, items, water_only=f"wasser_{w}" in form)
+            watering.set_week_plan(conn, phase, w, items, water_only=f"wasser_{w}" in form, typ=typ)
     except ValueError as e:
-        return render(request, "wochenplan.html", 400, error=str(e), **_plan_ctx(conn, phase))
-    return redirect(request, f"/stammdaten/wochenplan?phase={phase}")
+        return render(request, "wochenplan.html", 400, error=str(e), **_plan_ctx(conn, phase, typ))
+    return redirect(request, f"/stammdaten/wochenplan?phase={phase}" + (f"&typ={typ}" if typ else ""))
 
 
 @router.get("/verschleiss")

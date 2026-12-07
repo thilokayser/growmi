@@ -2,7 +2,17 @@
 
 ## Unreleased
 - Autoflowers keep their own phase: a box in Blüte no longer asks to move them along (the banner and "Pflanzen auf Blüte setzen" only cover photoperiod plants), since 12/12 does not start their bloom. Several autos can stand in different phases.
-- Weekly feeding plan for autoflowers counts the week from the plant's own phase start, not from the box phase change. "Je Pflanze das Rezept ihrer Phase", the quick page and the plant watering page use it; the drop button on the overview opens the plant's watering page for an auto whose plan week differs from the box.
+- Weekly feeding plan for autoflowers counts the week from the plant's own phase start, not from the box phase change. "Je Pflanze das Rezept ihrer Phase", the quick page, the plant watering page and the watering sheet on the overview use it.
+- Own weekly plan for autoflowers (Stammdaten → Düngeplan nach Woche → "Nur Autoflower"): once a phase has one, autoflowers get only that plan, otherwise the plan for all. Each week of the plan lists the plants it feeds right now. Old plans become the plan for all.
+- The plan week shows everywhere: "Alle gießen" says "(Wochenplan Blüte W1)", an autoflower's card on the overview shows its own week.
+- Autoflower bloom: a second check on day 45 when no bloom is logged yet, and both bloom checks have a button "Auf Blüte setzen" (cockpit, plant page, quick page). They close once the plant is in Blüte.
+- Plants without a type show a hint on their page (treated as autoflower or photoperiod, and why) with buttons to set it. New plants take the type of the saved strain.
+- Plant page: "Klima, Licht und Kosten je Phase" (temperature, humidity, VPD, light hours, water, fertilizer, power and cost of each of the plant's own phases, so an auto that flowered under 12/12 shows it) and "Düngung gegen Plan" (ml per litre given at each watering next to what the plan sets for that day, more than 20 % off is marked).
+- Analysis: "Phasendauer je Sorte", the average days in each phase of harvested plants, autoflowers and photoperiod plants apart.
+- Planner: harvest estimates from your own harvests of the same strain when there are some (else the rules of thumb), and a timeline with the phases so far and the forecast up to harvest.
+- 12/12 suggestion with autoflowers in the tent: says how many hours of light they lose per day and on which day they should be ready, as the date worth waiting for.
+- Cockpit: with plants in different phases, a hint with the VPD band that suits the mix.
+- VPD off its band now says why: too warm, too dry, too cold or too humid, with temperature and humidity (cockpit, overview, kiosk, heatmap cells and the heatmap's list of weak hours).
 
 ## 0.35.0
 - Time-lapse: the plant page has "Zeitraffer abspielen" (from 2 photos). It plays the plant's photos oldest first in the lightbox, captioned with date, day since germination and the phase at that time. Play/pause button and space bar; arrows, arrow keys and swipes stop it and step by hand.

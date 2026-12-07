@@ -228,6 +228,61 @@ def test_autoflower_counts_the_plan_week_from_its_own_phase(conn):
     assert watering.items_per_plant(conn, "pflanze", day, [auto, photo]) == {auto: [(f, 1.0)], photo: [(f, 4.0)]}
 
 
+def test_autoflowers_use_their_own_plan_once_the_phase_has_one(conn):
+    conn.execute("INSERT INTO box_phase_change(ts, phase) VALUES ('2026-10-01T08:00', 'Blüte')")
+    conn.commit()
+    auto = plants.add_plant(conn, sorte="CM", hersteller="", keimdatum="2026-09-20", slot=1, phase="Wachstum",
+                            eingesetzt_am="2026-09-20T08:00", typ="auto")
+    plants.set_phase(conn, auto, "Blüte", "2026-10-20T08:00")
+    photo = plants.add_plant(conn, sorte="P", hersteller="", keimdatum="2026-09-01", slot=2, phase="Blüte",
+                             eingesetzt_am="2026-09-01T08:00", typ="photo")
+    f = watering.add_fertilizer(conn, "Bloom", "BB")
+    watering.set_week_plan(conn, "Blüte", 1, [(f, 1.0)], water_only=False)
+    day = date(2026, 10, 22)
+    assert watering.plan_position(conn, day, auto) == ("", "Blüte", 1)
+    watering.set_week_plan(conn, "Blüte", 2, [(f, 3.0)], water_only=False, typ="auto")
+    assert watering.plan_position(conn, day, auto) == ("auto", "Blüte", 1)
+    cur = watering.current_recipe(conn, day, auto)  # the auto plan has no week 1: the phase recipe, not the shared plan
+    assert cur["source"] == "phase" and cur["typ"] == "auto"
+    watering.set_week_plan(conn, "Blüte", 1, [], water_only=True, typ="auto")
+    cur = watering.current_recipe(conn, day, auto)
+    assert cur["source"] == "plan" and cur["items"] == [] and "Autoflower" in cur["label"]
+    assert watering.get_week_plan(conn, "Blüte", 1) == (watering.get_week_plan(conn, "Blüte", 1)[0], False)  # shared plan untouched
+    assert watering.current_recipe(conn, day, photo)["week"] == 4
+    now_in = watering.plants_in_plan(conn, "Blüte", "auto", day)
+    shared = watering.plants_in_plan(conn, "Blüte", "", day)
+    assert [r["id"] for r in now_in[1]] == [auto] and list(shared) == [4] and [r["id"] for r in shared[4]] == [photo]
+    with pytest.raises(ValueError):
+        watering.set_week_plan(conn, "Blüte", 1, [], water_only=True, typ="x")
+
+
+def test_week_plan_page_per_type_and_plants_in_their_week(web):
+    pid = seed_plant(web, 1)
+    c = web.conn()
+    c.execute("UPDATE plant SET typ='auto' WHERE id=?", (pid,))
+    plants.set_phase(c, pid, "Blüte", plants.now_ts())
+    f = watering.add_fertilizer(c, "Bloom", "BB")
+    c.close()
+    assert web.client.post("/stammdaten/wochenplan/Blüte", data={"typ": "auto", f"ml_1_{f}": "2"}).status_code == 303
+    c = web.conn()
+    assert watering.get_week_plan(c, "Blüte", 1, "auto")[0][0].ml_per_l == 2 and watering.get_week_plan(c, "Blüte", 1) is None
+    c.close()
+    t = web.client.get("/stammdaten/wochenplan?phase=Blüte&typ=auto").text
+    assert 'value="auto" selected' in t and f'href="/pflanze/{pid}"' in t
+    assert web.client.post("/stammdaten/wochenplan/Blüte", data={"typ": "x"}).status_code == 400
+
+
+def test_old_week_plans_are_migrated_to_the_shared_plan(tmp_path):
+    from app import db
+    c = db.connect(str(tmp_path / "old.db"))
+    c.executescript("CREATE TABLE recipe_week_flag(box_phase TEXT NOT NULL, week INTEGER NOT NULL, water_only INTEGER NOT NULL"
+                    " DEFAULT 0, PRIMARY KEY(box_phase, week)); INSERT INTO recipe_week_flag VALUES ('Blüte', 8, 1);")
+    db.init_schema(c)
+    assert watering.get_week_plan(c, "Blüte", 8) == ([], True)
+    watering.set_week_plan(c, "Blüte", 8, [], water_only=True, typ="auto")
+    assert c.execute("SELECT COUNT(*) FROM recipe_week_flag").fetchone()[0] == 2
+
+
 def test_watering_form_offers_and_uses_the_plan(web):
     pid = seed_plant(web, 1)
     c = web.conn()

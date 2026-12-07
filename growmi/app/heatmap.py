@@ -52,6 +52,39 @@ def classify(vpd: float, light: bool, phase: str | None) -> int:
     return -1 if vpd < lo else 1 if vpd > hi else 0
 
 
+NIGHT_T_MIN = 18  # °C, below this a dark tent counts as cold (same limit as the cockpit's night tile)
+
+
+def causes(status: int, temp: float | None, rh: float | None, phase: str | None, light: bool = True) -> list[str]:
+    """Why the VPD is off its band. VPD rises with heat and dry air and falls with cold and humid air: names what is
+    outside the phase's temperature / humidity range; with both inside, the air is too dry or humid for the temperature."""
+    if not status:
+        return []
+    t_lo, t_hi = TEMP_TARGET.get(phase or "", TEMP_TARGET["Wachstum"])
+    r_lo, r_hi = RH_TARGET.get(phase or "", RH_TARGET["Wachstum"])
+    if not light:
+        t_lo = NIGHT_T_MIN
+    if status > 0:
+        out = [k for k, hit in (("warm", temp is not None and temp > t_hi), ("trocken", rh is not None and rh < r_lo)) if hit]
+        return out or ["trocken"]
+    out = [k for k, hit in (("kalt", temp is not None and temp < t_lo), ("feucht", rh is not None and rh > r_hi)) if hit]
+    return out or ["feucht"]
+
+
+def cause_words(keys: list[str]) -> str:
+    words = {"warm": tr("zu warm"), "kalt": tr("zu kalt"), "trocken": tr("zu trocken"), "feucht": tr("zu feucht")}
+    return ", ".join(words[k] for k in keys)
+
+
+def reason(status: int, temp: float | None, rh: float | None, phase: str | None, light: bool = True) -> str:
+    """'zu warm, zu trocken (29.5 °C · 38 %)' for a VPD off its band, '' inside it."""
+    keys = causes(status, temp, rh, phase, light)
+    if not keys:
+        return ""
+    vals = " · ".join(v for v in (f"{temp:.1f} °C" if temp is not None else "", f"{rh:.0f} %" if rh is not None else "") if v)
+    return cause_words(keys) + (f" ({vals})" if vals else "")
+
+
 def catch_up_hours(conn, ha, now: datetime) -> None:
     from .jobs import on_hours  # late import: jobs imports this module
     for back in range(DAYS - 1, -1, -1):
@@ -86,14 +119,19 @@ def build(conn, days: int = DAYS) -> dict:
     for r in rows:
         prev = lights.get((r["day"], r["hour"] - 1)) if r["hour"] else lights.get(((date.fromisoformat(r["day"]) - timedelta(days=1)).isoformat(), 23))
         ramp = bool(r["light"]) and prev == 0  # first hour after lights-on: the box is still warming up, judge it like the night
-        cells[(r["day"], r["hour"])] = {"vpd": r["vpd"], "status": classify(r["vpd"], bool(r["light"]) and not ramp, r["phase"])}
+        light = bool(r["light"]) and not ramp
+        status = classify(r["vpd"], light, r["phase"])
+        cells[(r["day"], r["hour"])] = {"vpd": r["vpd"], "status": status,
+                                        "causes": causes(status, r["temp"], r["rh"], r["phase"], light),
+                                        "why": reason(status, r["temp"], r["rh"], r["phase"], light)}
     spots = []
     for h in range(24):
-        sts = [c["status"] for (d, hh), c in cells.items() if hh == h]
-        off = sum(s != 0 for s in sts)
-        if len(sts) >= 3 and off / len(sts) >= 0.6:
-            low = sum(s < 0 for s in sts)
-            spots.append((h, "feucht" if low >= off - low else "trocken", off, len(sts)))
+        hour = [c for (d, hh), c in cells.items() if hh == h]
+        off = [c for c in hour if c["status"]]
+        if len(hour) >= 3 and len(off) / len(hour) >= 0.6:
+            low = sum(c["status"] < 0 for c in off)
+            spots.append((h, "feucht" if low >= len(off) - low else "trocken", len(off), len(hour),
+                          [c["causes"] for c in off if (c["status"] < 0) == (low >= len(off) - low)]))
     weak, i = [], 0
     while i < len(spots):
         j = i
@@ -101,7 +139,10 @@ def build(conn, days: int = DAYS) -> dict:
             j += 1
         grp = spots[i:j + 1]
         k, n = round(sum(g[2] for g in grp) / len(grp)), round(sum(g[3] for g in grp) / len(grp))
-        word = tr("zu feucht (VPD zu niedrig)") if grp[0][1] == "feucht" else tr("zu trocken (VPD zu hoch)")
+        seen = [c for g in grp for c in g[4]]
+        # the causes behind at least half of these hours, e.g. 'zu warm' rather than just 'VPD zu hoch'
+        keys = [key for key in ("warm", "trocken", "kalt", "feucht") if sum(key in c for c in seen) * 2 >= len(seen)]
+        word = cause_words(keys) if keys else tr("zu feucht (VPD zu niedrig)") if grp[0][1] == "feucht" else tr("zu trocken (VPD zu hoch)")
         weak.append(tr("Meist {word}: {a:02d}–{b:02d} Uhr ({k} von {n} Tagen)", word=word, a=grp[0][0], b=grp[-1][0] + 1, k=k, n=n))
         i = j + 1
     return {"days": shown, "cells": cells, "weak": weak}

@@ -44,9 +44,10 @@ CREATE TABLE IF NOT EXISTS task(
   title TEXT NOT NULL, due TEXT NOT NULL, done_at TEXT, UNIQUE(plant_id, key));
 CREATE TABLE IF NOT EXISTS recipe_week(
   box_phase TEXT NOT NULL, week INTEGER NOT NULL, fertilizer_id INTEGER NOT NULL REFERENCES fertilizer(id) ON DELETE CASCADE,
-  ml_per_l REAL NOT NULL);
+  ml_per_l REAL NOT NULL, typ TEXT NOT NULL DEFAULT '');
 CREATE TABLE IF NOT EXISTS recipe_week_flag(
-  box_phase TEXT NOT NULL, week INTEGER NOT NULL, water_only INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(box_phase, week));
+  box_phase TEXT NOT NULL, week INTEGER NOT NULL, water_only INTEGER NOT NULL DEFAULT 0, typ TEXT NOT NULL DEFAULT '',
+  PRIMARY KEY(box_phase, week, typ));
 CREATE TABLE IF NOT EXISTS device_day(
   day TEXT NOT NULL, device TEXT NOT NULL, hours REAL NOT NULL, PRIMARY KEY(day, device));
 CREATE TABLE IF NOT EXISTS wear(
@@ -70,7 +71,18 @@ ADDED_COLUMNS = [("fertilizer", "n", "REAL"), ("fertilizer", "p", "REAL"), ("fer
                  ("climate_day", "kwh", "REAL"), ("plant", "typ", "TEXT"), ("strain", "typ", "TEXT"),
                  ("fertilizer", "bestand_ml", "REAL"), ("fertilizer", "bestand_ab", "TEXT"),
                  ("intervention", "tag", "TEXT"), ("watering_plant", "liters", "REAL"), ("plant", "spitzname", "TEXT"),
-                 ("plant", "kreis", "TEXT")]
+                 ("plant", "kreis", "TEXT"), ("recipe_week", "typ", "TEXT NOT NULL DEFAULT ''")]
+
+
+def _week_flag_typ(conn: sqlite3.Connection) -> None:
+    """Week plans got a type ('' = all plants, 'auto' = autoflowers): the type joins the primary key, so rebuild."""
+    if "typ" in {r["name"] for r in conn.execute("PRAGMA table_info(recipe_week_flag)")}:
+        return
+    conn.execute("ALTER TABLE recipe_week_flag RENAME TO recipe_week_flag_old")
+    conn.execute("CREATE TABLE recipe_week_flag(box_phase TEXT NOT NULL, week INTEGER NOT NULL, water_only INTEGER NOT NULL"
+                 " DEFAULT 0, typ TEXT NOT NULL DEFAULT '', PRIMARY KEY(box_phase, week, typ))")
+    conn.execute("INSERT INTO recipe_week_flag(box_phase, week, water_only) SELECT box_phase, week, water_only FROM recipe_week_flag_old")
+    conn.execute("DROP TABLE recipe_week_flag_old")
 
 
 def connect(path: str) -> sqlite3.Connection:
@@ -101,6 +113,7 @@ def init_schema(conn: sqlite3.Connection) -> None:
     for table, column, kind in ADDED_COLUMNS:
         if column not in {r["name"] for r in conn.execute(f"PRAGMA table_info({table})")}:
             conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {kind}")
+    _week_flag_typ(conn)
     backfill_shares(conn)
     # kWh used to be max-min of the meter, which a meter reset inflated: recompute the days the recorder still has
     try:  # height measurements were removed again; drop the table only if nobody entered anything

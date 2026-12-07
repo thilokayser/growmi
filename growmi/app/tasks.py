@@ -1,5 +1,6 @@
 import uuid
 from datetime import date, timedelta
+from . import plants
 from .i18n import tr
 
 # anchor: keim = Keimdatum, wachstum / bluete = start of that phase; typ: only for photoperiod or autoflower plants
@@ -12,10 +13,13 @@ RULES = [
     ("spuelen", "Spülen beginnen (ca. 10 Tage vor Ernte)", "bluete", 53, "photo"),
     ("ernte", "Ernte-Reife prüfen (Trichome)", "bluete", 63, "photo"),
     ("auto_bluete", "Blütebeginn prüfen (Tag 35)", "keim", 35, "auto"),
+    ("auto_bluete_spaet", "Noch keine Blüte eingetragen? Phase prüfen (Tag 45)", "keim", 45, "auto"),
     ("auto_trichome", "Trichome prüfen (klar, milchig, bernstein) und Trockenplatz vorbereiten", "keim", 78, "auto"),
     ("auto_spuelen", "Spülen beginnen (Tag 70)", "keim", 70, "auto"),
     ("auto_ernte", "Ernte-Reife prüfen (Tag 85)", "keim", 85, "auto"),
 ]
+AUTO_BLOOM_KEYS = ("auto_bluete", "auto_bluete_spaet")
+PRE_BLOOM_PHASES = ("Keimling", "Wachstum")
 LOOKBACK_DAYS = 14  # a plant entered with old dates must not trigger a pile of long-past tasks
 # after harvest: without the dry weight the analysis has no yield, g per litre or price per gram
 HARVEST_KEY, HARVEST_DAYS = "ernte_daten", 10
@@ -35,14 +39,29 @@ def is_auto(plant) -> bool:
     return plant["typ"] == "auto" or (not plant["typ"] and "auto" in (plant["sorte"] or "").lower())
 
 
+def close_auto_bloom_tasks(conn, plant_id: int, ts: str) -> None:
+    conn.execute("UPDATE task SET done_at=? WHERE plant_id=? AND key IN (?,?) AND done_at IS NULL",
+                 (ts, plant_id, *AUTO_BLOOM_KEYS))
+
+
 def generate_tasks(conn, today: date) -> None:
     """Creates the phase checklist for plants in the box once a task is due (never again for the same task)."""
-    for p in conn.execute("SELECT * FROM plant WHERE ausgezogen_am IS NULL").fetchall():
-        wrong = [k for k, _, _, _, t in RULES if (t == "auto") != is_auto(p)]  # rules of the other plant type
-        conn.execute(f"DELETE FROM task WHERE plant_id=? AND done_at IS NULL AND key IN ({','.join('?' * len(wrong))})",
-                     (p["id"], *wrong))
+    for p in conn.execute(
+        "SELECT * FROM plant WHERE ausgezogen_am IS NULL OR id IN"
+        " (SELECT plant_id FROM task WHERE key IN (?,?) AND done_at IS NULL)", AUTO_BLOOM_KEYS
+    ).fetchall():
+        auto = is_auto(p)
+        if p["ausgezogen_am"] is None:
+            wrong = [k for k, _, _, _, t in RULES if (t == "auto") != auto]  # rules of the other plant type
+            conn.execute(f"DELETE FROM task WHERE plant_id=? AND done_at IS NULL AND key IN ({','.join('?' * len(wrong))})",
+                         (p["id"], *wrong))
+        before_bloom = auto and plants.current_phase(conn, p["id"]) in PRE_BLOOM_PHASES
+        if auto and not before_bloom:
+            close_auto_bloom_tasks(conn, p["id"], plants.now_ts())
+        if p["ausgezogen_am"] is not None:
+            continue
         for key, title, anchor, days, typ in RULES:
-            if (typ == "auto") != is_auto(p):
+            if (typ == "auto") != auto or (key in AUTO_BLOOM_KEYS and not before_bloom):
                 continue
             start = _anchor(conn, p, anchor)
             if start is None:

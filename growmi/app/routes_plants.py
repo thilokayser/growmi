@@ -3,7 +3,8 @@ from datetime import date
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import Response
 
-from . import calc, config, entries, events, phase_link, plants, strains, tasks, watering
+from . import calc, config, entries, events, phase_link, phasen, plants, strains, tasks, watering
+from .settings import strompreis
 from .web import fmt_dt, get_conn, redirect, remove_photo_files, render, snapshot_before
 from .i18n import tr
 
@@ -46,9 +47,9 @@ def new_post(request: Request, sorte: str = Form(""), hersteller: str = Form("")
         template = strains.get_strain(conn, int(vorlage)) if vorlage.strip().isdigit() else None
         if not sorte.strip() and template:  # nothing typed: take the saved template
             sorte, hersteller = template["sorte"], hersteller.strip() or template["hersteller"]
-            typ = typ or template["typ"] or ""
         if not sorte.strip():
             raise ValueError(tr("Bitte eine Sorte angeben"))
+        typ = typ if typ.strip() else strains.strain_typ(conn, sorte, hersteller)
         plants.add_plant(conn, sorte=sorte.strip(), hersteller=hersteller.strip(),
                          keimdatum=plants.norm_date(keimdatum), slot=slot, phase=phase, topf=topf,
                          notiz=notiz, eingesetzt_am=plants.norm_ts(eingesetzt_am), typ=typ,
@@ -86,12 +87,24 @@ def _detail(request, conn, plant_id, status=200, error=None):
                   zelt_events=events.list_events(conn, 20, p["eingesetzt_am"]), phases=phases.fetchall(),
                   current=plants.current_phase(conn, plant_id), entries=all_entries,
                   totals=calc.plant_totals(conn, plant_id), all_phases=plants.PHASES[:4], now=plants.now_ts(),
-                  error=error)
+                  phase_stats=phasen.phase_stats(conn, plant_id, date.today(), strompreis(request.app.state.ha, request.app.state.options)),
+                  feeding=phasen.feeding_vs_plan(conn, plant_id),
+                  error=error, auto=tasks.is_auto(p))
 
 
 @router.get("/pflanze/{plant_id}")
 def detail(request: Request, plant_id: int, conn=Depends(get_conn)):
     return _detail(request, conn, plant_id)
+
+
+@router.post("/pflanze/{plant_id}/typ")
+def set_typ(request: Request, plant_id: int, typ: str = Form(""), conn=Depends(get_conn)):
+    p = _plant_or_404(conn, plant_id)
+    if typ not in plants.TYPEN:
+        return _detail(request, conn, plant_id, 400, tr("Typ: bitte Autoflower oder Photoperiodisch wählen"))
+    plants.update_plant(conn, plant_id, typ=typ)
+    strains.ensure_strain(conn, p["sorte"], p["hersteller"], typ)
+    return redirect(request, f"/pflanze/{plant_id}")
 
 
 @router.post("/pflanze/{plant_id}/phase")

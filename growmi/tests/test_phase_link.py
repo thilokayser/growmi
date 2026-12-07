@@ -96,8 +96,8 @@ def test_daily_reminder_mentions_the_phase_suggestion(tmp_path):
     assert any("Box-Phase" in str(d) for _, _, d in ha.service_calls)
 
 
-def test_align_offers_and_moves_plants_behind_a_bluete_box(conn):
-    mk(conn, 1, "Wachstum", typ="auto")
+def test_align_offers_and_moves_photo_plants_behind_a_bluete_box(conn):
+    mk(conn, 1, "Wachstum")
     mk(conn, 2, "Blüte")
     ha = FakeHA(states={BOX: "Blüte"})
     s = phase_link.suggestion(conn, ha, TODAY)
@@ -105,3 +105,13 @@ def test_align_offers_and_moves_plants_behind_a_bluete_box(conn):
     assert phase_link.align(conn, ha, datetime(2026, 10, 22, 9, 0)) == 1
     assert plants.current_phase(conn, 1) == "Blüte" and phase_link.suggestion(conn, ha, TODAY) is None
     assert phase_link.align(conn, FakeHA(states={BOX: "Wachstum"}), datetime(2026, 10, 22, 9, 0)) == 0
+
+
+def test_autoflowers_keep_their_own_phase_in_a_bluete_box(conn):
+    mk(conn, 1, "Keimling", typ="auto")
+    mk(conn, 2, "Wachstum", typ="auto")
+    mk(conn, 3, "Blüte")
+    ha = FakeHA(states={BOX: "Blüte"})
+    assert phase_link.suggestion(conn, ha, TODAY) is None
+    assert phase_link.align(conn, ha, datetime(2026, 10, 22, 9, 0)) == 0
+    assert plants.current_phase(conn, 1) == "Keimling" and plants.current_phase(conn, 2) == "Wachstum"

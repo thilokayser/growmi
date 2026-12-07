@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+- Autoflowers keep their own phase: a box in Blüte no longer asks to move them along (the banner and "Pflanzen auf Blüte setzen" only cover photoperiod plants), since 12/12 does not start their bloom. Several autos can stand in different phases.
+- Weekly feeding plan for autoflowers counts the week from the plant's own phase start, not from the box phase change. "Je Pflanze das Rezept ihrer Phase", the quick page and the plant watering page use it; the drop button on the overview opens the plant's watering page for an auto whose plan week differs from the box.
+
 ## 0.35.0
 - Time-lapse: the plant page has "Zeitraffer abspielen" (from 2 photos). It plays the plant's photos oldest first in the lightbox, captioned with date, day since germination and the phase at that time. Play/pause button and space bar; arrows, arrow keys and swipes stop it and step by hand.
 

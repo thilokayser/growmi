@@ -40,7 +40,7 @@
       {% if c.trend %}<small>{{ tr('trinkt weniger als sonst') if c.trend == 'weniger' else tr('trinkt mehr als sonst') }}</small>{% endif %}
       <small class="num">Woche {{ c.week }} · {{ c.age_days }} Tage alt · {{ '%g' % (c.water_l|round(1)) }} L</small>
       </a>
-      <a class="water-btn" href="{{ root }}/pflanze/{{ c.plant.id }}/giessen" data-name="{{ c.plant.sorte }}" data-liters="{{ c.last_l }}" data-rezept="{{ c.rezept }}" aria-label="{{ tr('Gießen') }}: {{ c.plant.sorte }}">{{ icon('droplet') }}</a>
+      <a class="water-btn" href="{{ root }}/pflanze/{{ c.plant.id }}/giessen" data-name="{{ c.plant.sorte }}" data-liters="{{ c.last_l }}" data-rezept="{{ c.rezept }}"{% if c.own_plan %} data-own-plan{% endif %} aria-label="{{ tr('Gießen') }}: {{ c.plant.sorte }}">{{ icon('droplet') }}</a>
     </div>
     {% else %}
     <a class="slot free" data-slot="{{ c.slot }}" data-pos="{{ c.pos }}" style="grid-row:{{ c.row }};grid-column:{{ c.col }}" href="{{ root }}/pflanze/neu?slot={{ c.slot }}">
@@ -92,6 +92,7 @@
   if (!dlg.showModal) return;  // old browser: the button stays a link to the plant's own watering page
   var form = dlg.querySelector("form");
   document.querySelectorAll(".water-btn").forEach(function (b) {
+    if (b.hasAttribute("data-own-plan")) return;  // autoflower with its own plan week: its watering page knows that plan
     b.addEventListener("click", function (e) {
       e.preventDefault();
       form.action = b.href;

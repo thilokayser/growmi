@@ -60,6 +60,8 @@ def slot_cards(conn, now: datetime, reminder_days: int) -> list[dict]:
                              (pid,)).fetchone() if p["kreis"] == "foto" else None
         cards.append({**place, "plant": p, "canopy": canopy_pct(age), "phase": plants.current_phase(conn, pid),
                       "photo": photo["filename"] if photo else None, "rezept": watering.plant_recipe(conn, pid, now.date()),
+                      # an autoflower off the box's plan week: the sheet only knows the box plan, so use the plant's page
+                      "own_plan": watering.plant_phase_week(conn, pid, now.date()) not in (None, jobs.phase_week(conn, now.date())),
                       "phase_day": _days(ab, now) + 1, "age_days": age, "week": age // 7 + 1,
                       "water_l": calc.plant_totals(conn, pid).water_l,
                        "water_ago": _ago(since),
@@ -123,11 +125,12 @@ def _recent_watering(conn, wid: int | None):
     return row if row and row["ts"] >= (datetime.now() - timedelta(minutes=10)).strftime("%Y-%m-%dT%H:%M") else None
 
 
-def water_options(conn) -> dict:
-    """Recipe choices of a watering form: what each recipe means in ml per litre, and which one is preselected."""
+def water_options(conn, plant_id: int | None = None) -> dict:
+    """Recipe choices of a watering form: what each recipe means in ml per litre, and which one is preselected.
+    With a plant id the plan is that plant's (an autoflower counts its own week)."""
     box = jobs.last_box_phase(conn) or "Wachstum"
     recipes = {ph: watering.get_recipe(conn, ph) for ph in plants.BOX_PHASES}
-    plan = watering.current_recipe(conn, date.today())
+    plan = watering.current_recipe(conn, date.today(), plant_id)
     plan = plan if plan["source"] == "plan" else None
     mix = {ph: {i.fertilizer_id: i.ml_per_l for i in items} for ph, items in recipes.items()}
     mix["wasser"] = {}
@@ -194,7 +197,7 @@ async def giessen_post(request: Request, rezept: str = Form("wasser"),
 def _plant_water_page(request, conn, plant_id, status=200, error=None, form=None):
     p = _plant_or_404(conn, plant_id)
     form = form or {}
-    water = water_options(conn)
+    water = water_options(conn, plant_id)
     sug = thirst.suggestion(conn, plant_id, date.today())
     return render(request, "giessen_pflanze.html", status, p=p, water=water, hint=thirst.hint(sug), error=error, active_slot=p["slot"],
                   rezept=form.get("rezept") or watering.plant_recipe(conn, plant_id, date.today()), form=form,
@@ -212,7 +215,7 @@ def water_plant(request: Request, plant_id: int, liters: str = Form(""), rezept:
     _plant_or_404(conn, plant_id)
     try:
         wid = watering.add_watering(
-            conn, ts=plants.now_ts(), liters=0, items=watering.items_for(conn, rezept, date.today()),
+            conn, ts=plants.now_ts(), liters=0, items=watering.items_for(conn, rezept, date.today(), plant_id),
             plant_liters={plant_id: plants.parse_decimal(liters)},
             ph=plants.parse_decimal(ph) if ph.strip() else None, ec=plants.parse_decimal(ec) if ec.strip() else None)
     except ValueError as e:

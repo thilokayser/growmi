@@ -30,7 +30,7 @@ def _quick(request, conn, plant_id, status=200, error=None, form=None):
     recipes = {ph: watering.get_recipe(conn, ph) for ph in plants.BOX_PHASES}
     due = [t for t in tasks.due_tasks(conn, datetime.now().date()) if t["plant_id"] == plant_id]
     form = form or {}
-    plan = watering.current_recipe(conn, datetime.now().date())
+    plan = watering.current_recipe(conn, datetime.now().date(), plant_id)
     plan = plan if plan["source"] == "plan" else None
     return render(request, "schnell.html", status, p=p, active_slot=p["slot"], error=error, ok=request.query_params.get("ok"), plan=plan, tags=entries.TAGS,
                   hint=thirst.hint(sug), liters=form.get("liters") or thirst.liters_text(sug, last_liters(conn, plant_id)), recipes=recipes,
@@ -47,7 +47,7 @@ def quick_water(request: Request, plant_id: int, liters: str = Form(""), rezept:
                 conn=Depends(get_conn)):
     _plant_or_404(conn, plant_id)
     try:
-        items = watering.items_for(conn, rezept, datetime.now().date())
+        items = watering.items_for(conn, rezept, datetime.now().date(), plant_id)
         watering.add_watering(conn, ts=plants.now_ts(), liters=0, items=items,
                               plant_liters={plant_id: plants.parse_decimal(liters)})
     except ValueError as e:

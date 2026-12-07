@@ -7,7 +7,8 @@ ORDER = plants.BOX_PHASES
 
 
 def suggestion(conn, ha, today: date) -> dict | None:
-    """Photoperiod plants already in a later phase than the box: offer to move the box (and light) along."""
+    """Photoperiod plants already in a later phase than the box: offer to move the box (and light) along.
+    Autoflowers run their own cycle whatever the light, so their phase is never compared with the box."""
     box = config.state(ha, "phase")
     if not config.current["phase_link"] or box not in ORDER or events.kv_get(conn, "suggest.snooze") == today.isoformat():
         return None
@@ -15,10 +16,10 @@ def suggestion(conn, ha, today: date) -> dict | None:
     for pid in plants.occupied_plants(conn, datetime.now().strftime("%Y-%m-%dT%H:%M")):
         p = conn.execute("SELECT * FROM plant WHERE id=?", (pid,)).fetchone()
         phase = plants.current_phase(conn, pid)
-        if box == "Blüte" and phase in ORDER and ORDER.index(phase) < ORDER.index(box):
-            behind.append(p["sorte"])
         if tasks.is_auto(p):
             auto_present = True
+        elif box == "Blüte" and phase in ORDER and ORDER.index(phase) < ORDER.index(box):
+            behind.append(p["sorte"])
         elif phase in ORDER and ORDER.index(phase) > ORDER.index(box):
             ahead.append((ORDER.index(phase), p["sorte"]))
     if not ahead:
@@ -49,13 +50,15 @@ def apply(ha, conn, target: str, with_light: bool, now: datetime) -> bool:
 
 
 def align(conn, ha, now: datetime) -> int:
-    """The box is in Blüte but plants still carry an earlier phase: bring them along (all types)."""
+    """The box is in Blüte but photoperiod plants still carry an earlier phase: bring them along.
+    Autoflowers keep their own phase: 12/12 does not start their bloom."""
     box = config.state(ha, "phase")
     if box != "Blüte":
         return 0
     ts, n = now.strftime("%Y-%m-%dT%H:%M"), 0
     for pid in plants.occupied_plants(conn, ts):
-        if plants.current_phase(conn, pid) in ORDER[:ORDER.index(box)]:
+        p = conn.execute("SELECT * FROM plant WHERE id=?", (pid,)).fetchone()
+        if not tasks.is_auto(p) and plants.current_phase(conn, pid) in ORDER[:ORDER.index(box)]:
             plants.set_phase(conn, pid, box, ts)
             n += 1
     if n:

@@ -1,6 +1,7 @@
+from datetime import date
 from typing import NamedTuple
 
-from . import plants
+from . import plants, tasks
 from .i18n import tr
 
 
@@ -195,10 +196,24 @@ def get_week_plan(conn, box_phase: str, week: int):
     return [RecipeItem(*tuple(r)) for r in rows], bool(flag["water_only"])
 
 
-def current_recipe(conn, today) -> dict:
-    """What the box should get now: this week's plan if there is one, else the recipe of the box phase."""
+def plant_phase_week(conn, plant_id: int, today) -> tuple[str, int] | None:
+    """An autoflower's own phase and week: its cycle ignores the box light, so the box week means nothing to it.
+    None for photoperiod plants (they follow the box) and for plants outside the box phases."""
+    p = conn.execute("SELECT * FROM plant WHERE id=?", (plant_id,)).fetchone()
+    if p is None or not tasks.is_auto(p):
+        return None
+    phase = plants.current_phase(conn, plant_id)
+    if phase not in plants.BOX_PHASES:
+        return None
+    ab = conn.execute("SELECT MIN(ab) FROM plant_phase WHERE plant_id=? AND phase=?", (plant_id, phase)).fetchone()[0]
+    return phase, (today - date.fromisoformat(ab[:10])).days // 7 + 1
+
+
+def current_recipe(conn, today, plant_id: int | None = None) -> dict:
+    """What the box should get now: this week's plan if there is one, else the recipe of the box phase.
+    With an autoflower's id: the same, counted from the plant's own phase."""
     from . import jobs  # late import: jobs does not import this module, but keep the dependency one-way
-    pw = jobs.phase_week(conn, today)
+    pw = (plant_id is not None and plant_phase_week(conn, plant_id, today)) or jobs.phase_week(conn, today)
     if pw is None:
         return {"source": None, "items": [], "label": "", "phase": None, "week": None}
     phase, week = pw
@@ -215,27 +230,29 @@ def current_recipe(conn, today) -> dict:
 
 
 def plant_recipe(conn, plant_id: int, today) -> str:
-    """Recipe choice that fits the plant's own phase: this week's plan if the box is in that phase, else the
-    phase recipe; drying or harvested plants get water only. A seedling in a flowering box gets no bloom feed."""
+    """Recipe choice that fits the plant's own phase: this week's plan if the box is in that phase (an autoflower:
+    its own plan week), else the phase recipe; drying or harvested plants get water only. A seedling in a flowering
+    box gets no bloom feed."""
     phase = plants.current_phase(conn, plant_id)
     if phase not in plants.BOX_PHASES:
         return "wasser"
-    cur = current_recipe(conn, today)
+    cur = current_recipe(conn, today, plant_id)
     return "plan" if cur["source"] == "plan" and cur["phase"] == phase else phase
 
 
 def items_per_plant(conn, rezept: str, today, plant_ids) -> dict[int, list[tuple[int, float]]]:
     """Items for each plant: 'pflanze' resolves the recipe per plant, any other choice is the same for all."""
     if rezept == "pflanze":
-        return {pid: items_for(conn, plant_recipe(conn, pid, today), today) for pid in plant_ids}
+        return {pid: items_for(conn, plant_recipe(conn, pid, today), today, pid) for pid in plant_ids}
     items = items_for(conn, rezept, today)
     return {pid: items for pid in plant_ids}
 
 
-def items_for(conn, rezept: str, today) -> list[tuple[int, float]]:
-    """Fertilizer items for the recipe choice of a watering form: a phase name, 'plan' or 'wasser'."""
+def items_for(conn, rezept: str, today, plant_id: int | None = None) -> list[tuple[int, float]]:
+    """Fertilizer items for the recipe choice of a watering form: a phase name, 'plan' or 'wasser'.
+    With a plant id, 'plan' is that plant's plan week (differs from the box only for autoflowers)."""
     if rezept == "plan":
-        cur = current_recipe(conn, today)
+        cur = current_recipe(conn, today, plant_id)
         if cur["source"] != "plan":
             raise ValueError(tr("Kein Wochenplan für diese Woche hinterlegt"))
         return cur["items"]

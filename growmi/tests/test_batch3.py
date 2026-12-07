@@ -210,6 +210,24 @@ def test_phase_week_and_plan_beats_phase_recipe(conn):
     assert watering.current_recipe(conn, date(2026, 10, 30))["source"] == "phase"  # week 4 has no plan
 
 
+def test_autoflower_counts_the_plan_week_from_its_own_phase(conn):
+    conn.execute("INSERT INTO box_phase_change(ts, phase) VALUES ('2026-10-01T08:00', 'Blüte')")
+    conn.commit()
+    auto = plants.add_plant(conn, sorte="CM", hersteller="", keimdatum="2026-09-20", slot=1, phase="Wachstum",
+                            eingesetzt_am="2026-09-20T08:00", typ="auto")
+    plants.set_phase(conn, auto, "Blüte", "2026-10-20T08:00")
+    photo = plants.add_plant(conn, sorte="P", hersteller="", keimdatum="2026-09-01", slot=2, phase="Blüte",
+                             eingesetzt_am="2026-09-01T08:00", typ="photo")
+    f = watering.add_fertilizer(conn, "Bloom", "BB")
+    watering.set_week_plan(conn, "Blüte", 1, [(f, 1.0)], water_only=False)
+    watering.set_week_plan(conn, "Blüte", 4, [(f, 4.0)], water_only=False)
+    day = date(2026, 10, 22)
+    assert watering.plant_phase_week(conn, auto, day) == ("Blüte", 1) and watering.plant_phase_week(conn, photo, day) is None
+    assert watering.items_for(conn, "plan", day, auto) == [(f, 1.0)]
+    assert watering.items_for(conn, "plan", day, photo) == watering.items_for(conn, "plan", day) == [(f, 4.0)]
+    assert watering.items_per_plant(conn, "pflanze", day, [auto, photo]) == {auto: [(f, 1.0)], photo: [(f, 4.0)]}
+
+
 def test_watering_form_offers_and_uses_the_plan(web):
     pid = seed_plant(web, 1)
     c = web.conn()

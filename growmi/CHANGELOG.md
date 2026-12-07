@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.36.0
 - Autoflowers keep their own phase: a box in Blüte no longer asks to move them along (the banner and "Pflanzen auf Blüte setzen" only cover photoperiod plants), since 12/12 does not start their bloom. Several autos can stand in different phases.
 - Weekly feeding plan for autoflowers counts the week from the plant's own phase start, not from the box phase change. "Je Pflanze das Rezept ihrer Phase", the quick page, the plant watering page and the watering sheet on the overview use it.
 - Own weekly plan for autoflowers (Stammdaten → Düngeplan nach Woche → "Nur Autoflower"): once a phase has one, autoflowers get only that plan, otherwise the plan for all. Each week of the plan lists the plants it feeds right now. Old plans become the plan for all.

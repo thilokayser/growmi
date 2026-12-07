@@ -41,52 +41,78 @@
     <button type="button" class="icon-btn lightbox-close" data-lb="close" aria-label="Schließen">×</button>
     <button type="button" class="icon-btn lightbox-prev" data-lb="prev" aria-label="Vorheriges Foto">‹</button>
     <button type="button" class="icon-btn lightbox-next" data-lb="next" aria-label="Nächstes Foto">›</button>
+    <button type="button" class="icon-btn lightbox-play" data-lb="play" aria-label="Zeitraffer abspielen oder anhalten">▶</button>
   </dialog>
   <script>
     (function () {
-      // photo links (…/fotos/<name>) open in an overlay instead of the bare JPEG; arrows and swipes step through the page's photos
+      // photo links (…/fotos/<name>) open in an overlay instead of the bare JPEG; arrows and swipes step through the page's photos.
+      // A [data-timelapse] button plays a plant's photos oldest first.
       var box = document.getElementById("lightbox");
       if (!box.showModal) return;  // old browser: the link opens the file as before
-      var img = box.querySelector("img"), cap = box.querySelector(".lightbox-caption"), list = [], i = 0;
+      var img = box.querySelector("img"), cap = box.querySelector(".lightbox-caption"), play = box.querySelector("[data-lb=play]");
+      var list = [], i = 0, timer = null;
       function photos() {
         return [].filter.call(document.querySelectorAll("main a[href]"), function (a) {
           return /\/fotos\/(?!t_)[^/]+$/.test(a.getAttribute("href")) && a.querySelector("img");
-        });
+        }).map(function (a) { return {src: a.href, alt: a.querySelector("img").alt || "", link: a}; });
       }
       function show(n) {
         i = (n + list.length) % list.length;
-        var a = list[i], t = a.querySelector("img");
-        img.src = a.href; img.alt = t.alt || "";
-        cap.textContent = t.alt || "";
+        img.src = list[i].src; img.alt = list[i].alt;
+        cap.textContent = list[i].alt + (list.length > 1 ? " (" + (i + 1) + "/" + list.length + ")" : "");
         box.classList.toggle("single", list.length < 2);
+        var next = list[(i + 1) % list.length];  // load the next one early, so playback does not stutter
+        if (next) new Image().src = next.src;
+      }
+      function stop() { clearInterval(timer); timer = null; play.textContent = "▶"; }
+      function start() {
+        if (list.length < 2) return;
+        if (i === list.length - 1) show(0);
+        play.textContent = "❚❚";
+        timer = setInterval(function () { if (i === list.length - 1) stop(); else show(i + 1); }, 900);
+      }
+      function open(items, n, autoplay) {
+        list = items; stop(); show(n); box.showModal();
+        if (autoplay) start();
       }
       document.addEventListener("click", function (e) {
+        var tl = e.target.closest && e.target.closest("[data-timelapse]");
+        if (tl) {
+          var root = tl.dataset.root || "";
+          open(JSON.parse(tl.dataset.timelapse).map(function (x) { return {src: root + "/fotos/" + x.file, alt: x.alt}; }), 0, true);
+          return;
+        }
         var a = e.target.closest && e.target.closest("main a[href]");
         if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
-        list = photos();
-        var n = list.indexOf(a);
+        var items = photos(), n = items.findIndex(function (x) { return x.link === a; });
         if (n < 0) return;
         e.preventDefault();
-        show(n);
-        box.showModal();
+        open(items, n, false);
       });
       box.addEventListener("click", function (e) {
         var act = e.target.closest("[data-lb]");
-        if (act) { act.dataset.lb === "close" ? box.close() : show(i + (act.dataset.lb === "next" ? 1 : -1)); return; }
+        if (act) {
+          var k = act.dataset.lb;
+          if (k === "close") box.close();
+          else if (k === "play") timer ? stop() : start();
+          else { stop(); show(i + (k === "next" ? 1 : -1)); }
+          return;
+        }
         if (e.target === box) box.close();  // click on the dark backdrop
       });
       box.addEventListener("keydown", function (e) {
-        if (e.key === "ArrowRight") show(i + 1);
-        if (e.key === "ArrowLeft") show(i - 1);
+        if (e.key === "ArrowRight") { stop(); show(i + 1); }
+        if (e.key === "ArrowLeft") { stop(); show(i - 1); }
+        if (e.key === " ") { e.preventDefault(); timer ? stop() : start(); }
       });
       var x0 = null;
       box.addEventListener("touchstart", function (e) { x0 = e.touches[0].clientX; }, {passive: true});
       box.addEventListener("touchend", function (e) {
         if (x0 === null) return;
         var dx = e.changedTouches[0].clientX - x0; x0 = null;
-        if (Math.abs(dx) > 50 && list.length > 1) show(i + (dx < 0 ? 1 : -1));
+        if (Math.abs(dx) > 50 && list.length > 1) { stop(); show(i + (dx < 0 ? 1 : -1)); }
       });
-      box.addEventListener("close", function () { img.removeAttribute("src"); });
+      box.addEventListener("close", function () { stop(); img.removeAttribute("src"); });
     })();
   </script>
   <script>

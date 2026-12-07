@@ -1,8 +1,10 @@
+from datetime import date
+
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import Response
 
 from . import calc, config, entries, events, phase_link, plants, strains, tasks, watering
-from .web import get_conn, redirect, remove_photo_files, render, snapshot_before
+from .web import fmt_dt, get_conn, redirect, remove_photo_files, render, snapshot_before
 from .i18n import tr
 
 router = APIRouter()
@@ -59,6 +61,19 @@ def new_post(request: Request, sorte: str = Form(""), hersteller: str = Form("")
 
 # --- Detail -------------------------------------------------------------------
 
+def timelapse(conn, p) -> list[dict]:
+    """The plant's photos oldest first, captioned with date, day since germination and the phase at that time."""
+    start = (p["keimdatum"] or p["eingesetzt_am"])[:10]
+    out = []
+    for ph in conn.execute("SELECT ts, filename FROM photo WHERE plant_id=? ORDER BY ts, id", (p["id"],)):
+        phase = conn.execute("SELECT phase FROM plant_phase WHERE plant_id=? AND ab <= ? ORDER BY ab DESC, id DESC LIMIT 1",
+                             (p["id"], ph["ts"])).fetchone()
+        day = (date.fromisoformat(ph["ts"][:10]) - date.fromisoformat(start)).days + 1
+        out.append({"file": ph["filename"], "alt": tr("{date} · Tag {day} · {phase}", date=fmt_dt(ph["ts"][:10]), day=day,
+                                                     phase=tr(phase["phase"]) if phase else "–")})
+    return out
+
+
 def _detail(request, conn, plant_id, status=200, error=None):
     p = _plant_or_404(conn, plant_id)
     phases = conn.execute("SELECT id, phase, ab FROM plant_phase WHERE plant_id=? ORDER BY ab, id", (plant_id,))
@@ -66,7 +81,7 @@ def _detail(request, conn, plant_id, status=200, error=None):
     journal = [{"ts": e["ts"], "text": e["body"].strip()} for e in all_entries
                if e["kind"] == "intervention" and e["art"] == "Notiz"]
     from datetime import date
-    return render(request, "plant.html", status, p=p, journal=journal[:5], tags=entries.TAGS,
+    return render(request, "plant.html", status, p=p, journal=journal[:5], tags=entries.TAGS, timelapse=timelapse(conn, p),
                   phase_suggestion=phase_link.suggestion(conn, request.app.state.ha, date.today()), back=f"/pflanze/{plant_id}", plant_tasks=tasks.plant_tasks(conn, plant_id),
                   zelt_events=events.list_events(conn, 20, p["eingesetzt_am"]), phases=phases.fetchall(),
                   current=plants.current_phase(conn, plant_id), entries=all_entries,

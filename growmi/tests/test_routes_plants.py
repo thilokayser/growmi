@@ -266,3 +266,27 @@ def test_circle_shows_latest_photo_or_falls_back(web):
     assert 'class="canopy photo' in home and "/fotos/t_neu.jpg" in home and "t_alt.jpg" not in home
     assert web.client.post(f"/pflanze/{pid}/bearbeiten", data={"sorte": "Alpha", "kreis": ""}).status_code == 303
     assert kreis_of(web, pid) is None and "t_neu.jpg" not in web.client.get("/").text
+
+
+def test_timelapse_plays_the_plants_photos_oldest_first(web):
+    import json, re
+    pid = seed_plant(web, 1, "Alpha")  # Wachstum from 2026-09-01, germinated 2026-09-01
+    c = web.conn()
+    c.execute("INSERT INTO photo(ts, plant_id, filename) VALUES ('2026-09-20T10:00', ?, 'b.jpg')", (pid,))
+    c.execute("INSERT INTO photo(ts, plant_id, filename) VALUES ('2026-09-05T10:00', ?, 'a.jpg')", (pid,))
+    c.commit()
+    c.close()
+    t = web.client.get(f"/pflanze/{pid}").text
+    data = json.loads(re.search(r"data-timelapse='([^']*)'", t).group(1).replace("&#34;", '"').replace("&quot;", '"'))
+    assert [x["file"] for x in data] == ["a.jpg", "b.jpg"]
+    assert data[0]["alt"] == "05.09.2026 · Tag 5 · Wachstum" and "Zeitraffer abspielen (2 Fotos)" in t
+    assert 'data-lb="play"' in t
+
+
+def test_no_timelapse_with_one_photo(web):
+    pid = seed_plant(web, 1)
+    c = web.conn()
+    c.execute("INSERT INTO photo(ts, plant_id, filename) VALUES ('2026-09-05T10:00', ?, 'a.jpg')", (pid,))
+    c.commit()
+    c.close()
+    assert "data-timelapse='" not in web.client.get(f"/pflanze/{pid}").text

@@ -8,6 +8,7 @@
 <p class="muted">{{ p.hersteller }} · Platz {{ p.slot }} · Keimdatum {{ p.keimdatum|dt }} · Topf {{ p.topf or '–' }}
   {% if p.ausgezogen_am %}· ausgezogen {{ p.ausgezogen_am|dt }}{% endif %}</p>
 {% if p.notiz %}<p>{{ p.notiz }}</p>{% endif %}
+{% if timelapse|length > 1 %}<div class="actions"><button type="button" class="btn ghost" data-timelapse='{{ timelapse|tojson }}' data-root="{{ root }}">{{ icon('camera') }} Zeitraffer abspielen ({{ timelapse|length }} Fotos)</button></div>{% endif %}
 <h2>Tagebuch</h2>
 <form method="post" action="{{ root }}/pflanze/{{ p.id }}/notiz">
   <label>Neue Notiz <textarea name="text" rows="3" required placeholder="Was ist heute aufgefallen?"></textarea></label>

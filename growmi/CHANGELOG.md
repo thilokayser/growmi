@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.35.0
+- Time-lapse: the plant page has "Zeitraffer abspielen" (from 2 photos). It plays the plant's photos oldest first in the lightbox, captioned with date, day since germination and the phase at that time. Play/pause button and space bar; arrows, arrow keys and swipes stop it and step by hand.
+
 ## 0.34.0
 - Grow runs (Auswertung → Grow-Durchgänge): plants that stood in the tent at the same time form a run, with duration, power, fertilizer, water, total cost, yield, €/g and climate (also humidity at night). Cost per plant splits each day's power between the plants in the tent that day, so a tent that is never empty still gets a price per plant.
 - Watering suggestion per plant from its own history (median amount, usual interval, next date) on the watering and quick pages; the amount fields are prefilled with it. Tent cards say when a plant drinks less or more than usual, and the cockpit warns when an active plant drinks less.

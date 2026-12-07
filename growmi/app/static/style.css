@@ -502,7 +502,8 @@ output { font-size: .9rem; }
 .lightbox-close { top: .8rem; right: .8rem; }
 .lightbox-prev { left: .8rem; top: 50%; transform: translateY(-50%); }
 .lightbox-next { right: .8rem; top: 50%; transform: translateY(-50%); }
-.lightbox.single .lightbox-prev, .lightbox.single .lightbox-next { display: none; }
+.lightbox-play { bottom: .8rem; left: 50%; transform: translateX(-50%); font-size: 1.2rem !important; }
+.lightbox.single .lightbox-prev, .lightbox.single .lightbox-next, .lightbox.single .lightbox-play { display: none; }
 
 .night-tile { grid-column: 1 / -1; }
 
